@@ -83,8 +83,8 @@ async function discogs(path, token) {
   for (let attempt = 0; ; attempt++) {
     const r = await fetch('https://api.discogs.com' + path, { headers: headers(token) });
     if (r.ok) return r.json();
-    if (r.status === 429 && attempt < 3) {
-      const wait = Math.min(4000, (Number(r.headers.get('Retry-After')) || 0) * 1000 || 1200 * (attempt + 1));
+    if (r.status === 429 && attempt < 1) {
+      const wait = Math.min(1500, (Number(r.headers.get('Retry-After')) || 0) * 1000 || 1200 * (attempt + 1));
       await new Promise((res) => setTimeout(res, wait));
       continue;
     }
