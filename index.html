@@ -463,9 +463,12 @@ function parseLook(txt){const t=(txt||'').toLowerCase();if(/picture/.test(t))ret
   return {fx,c:cs}}
 let vList=[],vAlb=null;
 function customCp(){const fx=$('cf').value,c=[$('cc0').value,$('cc1').value];return {cp:{v:'Custom look',fx,c,l:'#e9e9e9',w:'LP',ed:'Not set'}}}
+const DG_RELAY='';// Discogs relay (Cloudflare Worker) URL, e.g. https://nehub-discogs.NAME.workers.dev
+const DG_SKIP=/^(\d+x)?(lp|ep|vinyl|album|ltd|limited edition|lim|re|rp|rm|reissue|repress|remastered|stereo|mono|gatefold|gat|180 ?g(ram)?|140 ?g|12"|10"|7"|33 ?⅓ ?rpm|45 ?rpm|special edition|deluxe edition|dlx|numbered|num|club edition|promo|unofficial release|single sided|s\/sided|comp|compilation|mixtape|box set|all media|etched|record store day|rsd|indie exclusive|exclusive|misprint|test pressing|tp|w\/lbl|white label|copy protected|sampler|mini-album|maxi-single|single|unofficial|partially unofficial|enhanced|special|deluxe|anniversary edition|cardboard sleeve|vinyl ?lp)$/i;
+function dgColour(f){return (f||'').split(/,\s*/).filter(x=>x&&!DG_SKIP.test(x.trim())).join(', ')}
 function openVariants(a){vAlb=a;vList=[];
   openP(`<div class="top" style="margin:0"><div><p class="mut sm">${esc(a.a)}</p><h2>Which pressing is yours?</h2></div><button data-x>Close</button></div>
-  <p class="mut sm">Vinyl pressings of ${esc(a.t)} from MusicBrainz, the open music database.</p>
+  <p class="mut sm">Vinyl pressings of ${esc(a.t)} from ${DG_RELAY?'Discogs and ':''}MusicBrainz, the open music databases.</p>
   <div class="pk" id="vlist"><p class="mut">Looking up pressings…</p></div>
   <h3>Not listed? Set the look yourself</h3>
   <div class="cgrid"><div id="cprev"></div><div style="display:grid;gap:10px;align-content:start">
@@ -478,8 +481,8 @@ function openVariants(a){vAlb=a;vList=[];
   const mb=(path,tries=2)=>new Promise(res=>setTimeout(res,Math.max(0,last+1100-Date.now()))).then(()=>{last=Date.now();return fetch(MB+path+(path.includes('?')?'&':'?')+'fmt=json')})
     .then(r=>{if(r.status===503&&tries>1)return mb(path,tries-1).then(d=>({json:()=>d}));if(!r.ok)throw new Error(r.status);return r}).then(r=>r.json());
   const isVin=r=>(r.media||[]).some(m=>/vinyl/i.test(m.format||''));
-  const show=vin=>{
-    const seen=new Set();vList=[];
+  const show=(vin,dg=[])=>{
+    const seen=new Set();vList=dg.slice();dg.forEach(v=>seen.add(v.cp.v.toLowerCase()+'|'+v.cat));
     for(const r of vin){const dis=(r.disambiguation||'').trim(),key=dis.toLowerCase()||'standard';if(seen.has(key))continue;seen.add(key);
       const look=parseLook(dis),li=(r['label-info']||[])[0]||{};
       const am=((r['artist-credit']||[]).map(c=>c.name||'').join(' ').toLowerCase().split(/\W+/).some(w=>w.length>2&&a.a.toLowerCase().includes(w)))?1:0;
@@ -489,13 +492,20 @@ function openVariants(a){vAlb=a;vList=[];
     el.innerHTML=(vList.length?vList.map((v,i)=>`<button data-v="${i}">${disc(v.cp)}<span></span><span><b>${esc(v.cp.v)}</b><br><span class="mut sm">${[v.t,v.y,v.country,v.lab,v.cat].filter(Boolean).map(esc).join(' · ')}</span></span></button>`).join(''):'<p class="mut">MusicBrainz doesn’t list a vinyl pressing of this album yet.</p>')+`<p class="sm"><a href="https://www.discogs.com/search/?type=release&format_exact=Vinyl&q=${encodeURIComponent(a.a+' '+clean)}" target="_blank" rel="noopener">See its vinyl variants on Discogs</a>, then set the look below.</p>`};
   const search=q=>mb('release?limit=100&query='+encodeURIComponent(q)).then(d=>(d.releases||[]).filter(isVin));
   // 1) find the album's release group, then list every release in it (this catches pressings that search misses)
+  let dgRows=[];
+  const dgp=DG_RELAY?fetch(DG_RELAY.replace(/\/$/,'')+'/variants?artist='+encodeURIComponent(a.a)+'&title='+encodeURIComponent(clean)).then(r=>r.ok?r.json():{versions:[]}).catch(()=>({versions:[]})):Promise.resolve({versions:[]});
+  dgp.then(d=>{const seen=new Set();dgRows=(d.versions||[]).map(x=>{const col=dgColour(x.format),look=parseLook(col||x.format),n=+((x.format||'').match(/(\d+)\s*x\s*(?:lp|vinyl)/i)||[])[1]||1;
+      return {am:1,t:x.title||'',cp:{v:tc(col)||'Colour not listed',fx:look.fx,c:look.c,l:'#e9e9e9',w:n>1?n+'LP':'LP',ed:'Listed on Discogs'},y:x.year||'',lab:x.label||'',cat:x.catno||'',country:x.country||''}})
+    .filter(v=>{const k=v.cp.v.toLowerCase()+'|'+v.cat;if(seen.has(k))return false;seen.add(k);return true})
+    .sort((x,y)=>(y.cp.v!=='Colour not listed')-(x.cp.v!=='Colour not listed'));
+    if(dgRows.length)show([],dgRows)}).then(()=>
   mb('release-group?limit=5&query='+encodeURIComponent(`releasegroup:(${lq(clean)}) AND artist:(${lq(a.a)})`))
     .then(d=>(d['release-groups']||[]).filter(g=>(g.score||0)>=85).slice(0,2))
     .then(async gs=>{let vin=[];for(const g of gs){const d=await mb('release?release-group='+g.id+'&inc=media+labels+artist-credits&limit=100');vin=vin.concat((d.releases||[]).filter(isVin))}
       if(!vin.length)vin=await search(`release:(${lq(clean)}) AND artist:(${lq(a.a)}) AND format:vinyl`);
       if(!vin.length)vin=await search(`release:(${lq(clean)}) AND format:vinyl`);
-      show(vin)})
-    .catch(()=>{const el=el0();if(el)el.innerHTML='<p class="mut">Couldn’t reach MusicBrainz just now. Try again in a moment, or set the look yourself below.</p>'+`<p class="sm"><a href="https://www.discogs.com/search/?type=release&format_exact=Vinyl&q=${encodeURIComponent(a.a+' '+clean)}" target="_blank" rel="noopener">See its vinyl variants on Discogs</a></p>`})}
+      show(vin,dgRows)})
+    .catch(()=>{if(dgRows.length)return;const el=el0();if(el)el.innerHTML='<p class="mut">Couldn’t reach MusicBrainz just now. Try again in a moment, or set the look yourself below.</p>'+`<p class="sm"><a href="https://www.discogs.com/search/?type=release&format_exact=Vinyl&q=${encodeURIComponent(a.a+' '+clean)}" target="_blank" rel="noopener">See its vinyl variants on Discogs</a></p>`}))}
 function pruneSearch(keep){for(let i=recs.length-1;i>=0;i--){const r=recs[i];if(r.id.slice(0,4)==='u-it'&&r.id!==keep&&!col.some(x=>x.r===r.id))recs.splice(i,1)}}
 function useVariant(v){const a=vAlb,id='u-it'+a.id+'-'+Date.now().toString(36);
   pruneSearch(id);recs.push({id,t:a.t,a:a.a,y:+a.y||'',lab:v.lab||'Not set',cat:v.cat||'Not set',img:a.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[{...v.cp,v:tc(v.cp.v)}]});
