@@ -454,6 +454,7 @@ $('panel').addEventListener('input',e=>{if(/^c(f|c0|c1)$/.test(e.target.id))$('c
 
 /* pressings: real vinyl releases and their colours from MusicBrainz, with a custom look as fallback */
 const COL={black:'#111111',white:'#f2f2f2',yellow:'#f4d23c',red:'#c8262c',blue:'#2f5fd0',green:'#2f9e5a',orange:'#f08a24',purple:'#7a3fb5',violet:'#8f5bd6',pink:'#f19cbb',gold:'#d4a72c',golden:'#d4a72c',silver:'#c0c0c0',clear:'#e8e8e8',grey:'#8a8a8a',gray:'#8a8a8a',brown:'#6b4a2e',cream:'#f1e3c4',bone:'#e8dcc6',beige:'#e3d3b0',teal:'#2a9d8f',turquoise:'#30c5c0',aqua:'#5fd3d3',cyan:'#3cc7d8',magenta:'#c2187a',lime:'#a6d23a',navy:'#1d2b5a',olive:'#6b7a2e',mint:'#9fe2bf',lavender:'#b9a6e3',lilac:'#c8a2c8',coral:'#ff6f61',tan:'#c9a77c',maroon:'#6d1a24',burgundy:'#6d1a24',crimson:'#b0172d',ruby:'#9b111e',emerald:'#1f8a5b',jade:'#3fa27a',sky:'#8ec9f0',cobalt:'#2346a8',sea:'#4fa3a5',ocean:'#2a6f97',smoke:'#7d7d85',smoky:'#7d7d85',glow:'#c9f27a',neon:'#e6ff3a',rose:'#e8a0a8',peach:'#f6b98c',amber:'#e3a21a',copper:'#b8733a',bronze:'#9c6b30',oxblood:'#5a1414',mustard:'#d9a521',canary:'#ffe74c',banana:'#f7e26b',lemon:'#f7e84a',cherry:'#b3122e',blood:'#8a0303',bottle:'#9ed1b4',milky:'#efe9dc',opaque:''};
+function tc(x){return (x||'').replace(/(^|[\s\-/(&+])([a-z])/g,(m,p,c)=>p+c.toUpperCase())}
 function parseLook(txt){const t=(txt||'').toLowerCase();if(/picture/.test(t))return {fx:'picture',c:['#a7c7e7','#f4a6b8','#ffffff']};
   const cs=[];t.replace(/[a-z]+/g,w=>{if(COL[w]&&!cs.includes(COL[w]))cs.push(COL[w]);return w});
   const fx=/splatter|splatt/.test(t)?'splatter':/marbl|smoke|smoky/.test(t)&&cs.length>1?'marble':/swirl|galaxy|vortex/.test(t)?'swirl':/split|half|side ?by ?side/.test(t)&&cs.length>1?'half':/translucent|transparent|clear|see.through|crystal/.test(t)?'translucent':'solid';
@@ -479,7 +480,7 @@ function openVariants(a){vAlb=a;vList=[];
     for(const r of vin){const dis=(r.disambiguation||'').trim(),key=dis.toLowerCase()||'standard';if(seen.has(key))continue;seen.add(key);
       const look=parseLook(dis),li=(r['label-info']||[])[0]||{};
       const am=((r['artist-credit']||[]).map(c=>c.name||'').join(' ').toLowerCase().split(/\W+/).some(w=>w.length>2&&a.a.toLowerCase().includes(w)))?1:0;
-      vList.push({am,t:r.title||'',cp:{v:dis||'Colour not listed',fx:look.fx,c:look.c,l:'#e9e9e9',w:(r.media||[]).length>1?(r.media.length+'LP'):'LP',ed:dis?'Listed on MusicBrainz':'Standard pressing'},y:(r.date||'').slice(0,4),lab:(li.label||{}).name||'',cat:li['catalog-number']||'',country:r.country||''})}
+      vList.push({am,t:r.title||'',cp:{v:tc(dis)||'Colour not listed',fx:look.fx,c:look.c,l:'#e9e9e9',w:(r.media||[]).length>1?(r.media.length+'LP'):'LP',ed:dis?'Listed on MusicBrainz':'Standard pressing'},y:(r.date||'').slice(0,4),lab:(li.label||{}).name||'',cat:li['catalog-number']||'',country:r.country||''})}
     vList.sort((x,y)=>(y.am-x.am)||((y.cp.v!=='Colour not listed')-(x.cp.v!=='Colour not listed')));vList=vList.slice(0,24);
     const el=$('vlist');if(!el)return;
     el.innerHTML=(vList.length?vList.map((v,i)=>`<button data-v="${i}">${disc(v.cp)}<span></span><span><b>${esc(v.cp.v)}</b><br><span class="mut sm">${[v.t,v.y,v.country,v.lab,v.cat].filter(Boolean).map(esc).join(' · ')}</span></span></button>`).join(''):'<p class="mut">MusicBrainz doesn’t list a vinyl pressing of this album yet.</p>')+`<p class="sm"><a href="https://www.discogs.com/search/?type=release&format_exact=Vinyl&q=${encodeURIComponent(a.a+' '+clean)}" target="_blank" rel="noopener">See its vinyl variants on Discogs</a>, then set the look below.</p>`})
@@ -487,7 +488,7 @@ function openVariants(a){vAlb=a;vList=[];
   go(`release:(${lq(clean)}) AND format:vinyl`,()=>go(`releasegroup:(${lq(clean)}) AND format:vinyl`,()=>go(`release:(${lq(clean)}) AND artist:(${lq(a.a)})`)))}
 function pruneSearch(keep){for(let i=recs.length-1;i>=0;i--){const r=recs[i];if(r.id.slice(0,4)==='u-it'&&r.id!==keep&&!col.some(x=>x.r===r.id))recs.splice(i,1)}}
 function useVariant(v){const a=vAlb,id='u-it'+a.id+'-'+Date.now().toString(36);
-  pruneSearch(id);recs.push({id,t:a.t,a:a.a,y:+a.y||'',lab:v.lab||'Not set',cat:v.cat||'Not set',img:a.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[v.cp]});
+  pruneSearch(id);recs.push({id,t:a.t,a:a.a,y:+a.y||'',lab:v.lab||'Not set',cat:v.cat||'Not set',img:a.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[{...v.cp,v:tc(v.cp.v)}]});
   setDefault(id,0)}
 $('detect').addEventListener('click',ev=>{
   if(ev.target.closest('#lsn')){det={s:'listening'};renderDet();
@@ -706,7 +707,7 @@ const smp={solid:['#141414'],translucent:['#e0413a'],splatter:['#2f6fd6','#fffff
 $('gloss').innerHTML=Object.keys(gl).map(k=>`<div>${disc({v:fxName[k],fx:k,c:smp[k],l:'#f6eee6'})}<h3 style="margin-top:8px">${fxName[k]}</h3><p class="mut sm">${gl[k]}</p></div>`).join('');
 $('grade').innerHTML=[['Mint (M)',100,'Sealed or never played'],['Near Mint (NM)',90,'Nearly perfect'],['VG+',75,'Light marks, still sounds great'],['VG',55,'Some surface noise in quiet parts'],['Good (G)',35,'Plays through, with noise'],['Poor (P)',15,'Damaged; for the sleeve only']].map(([n,w,d])=>`<div><b>${n}</b><span><i style="width:${w}%"></i><span class="mut sm">${d}</span></span></div>`).join('');
 $('heroDisc').innerHTML=disc(R('ts').cp[0],true);
-pruneSearch(defRec&&defRec[0]);recs.forEach(findArt);checkBadges(true);route();renderNP();renderCol();renderFeed();fillRec();renderShop();renderFriends();renderBell();renderSetup();
+pruneSearch(defRec&&defRec[0]);recs.forEach(r=>{if(r.id[0]==='u')r.cp.forEach(c=>c.v=tc(c.v))});recs.forEach(findArt);checkBadges(true);route();renderNP();renderCol();renderFeed();fillRec();renderShop();renderFriends();renderBell();renderSetup();
 }
 </script>
 </body>
