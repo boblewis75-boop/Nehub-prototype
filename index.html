@@ -463,7 +463,7 @@ function parseLook(txt){const t=(txt||'').toLowerCase();if(/picture/.test(t))ret
   return {fx,c:cs}}
 let vList=[],vAlb=null;
 function customCp(){const fx=$('cf').value,c=[$('cc0').value,$('cc1').value];return {cp:{v:'Custom look',fx,c,l:'#e9e9e9',w:'LP',ed:'Not set'}}}
-const DG_RELAY='';// Discogs relay (Cloudflare Worker) URL, e.g. https://nehub-discogs.NAME.workers.dev
+const DG_RELAY='https://nehub-discogs.boblewis75.workers.dev';// Discogs relay (Cloudflare Worker) URL, e.g. https://nehub-discogs.NAME.workers.dev
 const DG_SKIP=/^(\d+x)?(lp|ep|vinyl|album|ltd|limited edition|lim|re|rp|rm|reissue|repress|remastered|stereo|mono|gatefold|gat|180 ?g(ram)?|140 ?g|12"|10"|7"|33 ?⅓ ?rpm|45 ?rpm|special edition|deluxe edition|dlx|numbered|num|club edition|promo|unofficial release|single sided|s\/sided|comp|compilation|mixtape|box set|all media|etched|record store day|rsd|indie exclusive|exclusive|misprint|test pressing|tp|w\/lbl|white label|copy protected|sampler|mini-album|maxi-single|single|unofficial|partially unofficial|enhanced|special|deluxe|anniversary edition|cardboard sleeve|vinyl ?lp)$/i;
 function dgColour(f){return (f||'').split(/,\s*/).filter(x=>x&&!DG_SKIP.test(x.trim())).join(', ')}
 function openVariants(a){vAlb=a;vList=[];
