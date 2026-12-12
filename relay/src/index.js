@@ -75,7 +75,7 @@ export default {
 };
 
 function headers(token) {
-  return { Authorization: 'Discogs token=' + token, 'User-Agent': 'NEHubPrototype/0.2 +https://github.com/boblewis75-boop/Nehub-prototype' };
+  return { Authorization: 'Discogs token=' + token, 'User-Agent': 'NEHubPrototype/0.3 +https://github.com/boblewis75-boop/Nehub-prototype' };
 }
 
 // One Discogs call, retried up to 3 times when Discogs says "slow down" (429).
