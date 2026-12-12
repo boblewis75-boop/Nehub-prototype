@@ -96,7 +96,8 @@ main{padding:clamp(20px,3vw,40px) 0 64px}
 /* drawer & dialog */
 .ov{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);z-index:10;display:none;align-items:center;justify-content:center;padding:16px}
 .ov.on{display:flex}
-.panel{background:var(--s1);border:1px solid var(--ln);border-radius:20px;padding:clamp(18px,3vw,28px);width:min(760px,100%);max-height:90vh;overflow:auto;display:grid;gap:18px}
+.panel{background:var(--s1);border:1px solid var(--ln);border-radius:20px;padding:clamp(18px,3vw,28px);width:min(760px,100%);max-height:86vh;max-height:86dvh;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:grid;gap:18px;align-content:start}
+.cgrid{display:grid;grid-template-columns:110px 1fr;gap:14px;align-items:start}
 .dgrid{display:grid;align-items:start;gap:20px}
 @media(min-width:640px){.dgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .dgrid svg{width:100%}
@@ -467,25 +468,34 @@ function openVariants(a){vAlb=a;vList=[];
   <p class="mut sm">Vinyl pressings of ${esc(a.t)} from MusicBrainz, the open music database.</p>
   <div class="pk" id="vlist"><p class="mut">Looking up pressings…</p></div>
   <h3>Not listed? Set the look yourself</h3>
-  <div class="dgrid"><div id="cprev" style="max-width:180px"></div><div style="display:grid;gap:10px;align-content:start">
+  <div class="cgrid"><div id="cprev"></div><div style="display:grid;gap:10px;align-content:start">
   <label>Finish<select id="cf">${Object.entries(fxName).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
   <div class="cols"><label>Main colour<input type="color" id="cc0" value="#f4d23c"></label><label>Effect colour<input type="color" id="cc1" value="#111111"></label></div>
   <button class="pri" id="cuse">Use this look</button></div></div>`);
   $('cprev').innerHTML=disc(customCp().cp);
   const clean=a.t.replace(/[\(\[].*$/,'').replace(/[:\-–].*$/,'').trim()||a.t,lq=v=>v.replace(/[+\-!(){}\[\]^"~*?:\\\/&|]/g,' ');
-  const go=(q,again)=>fetch('https://musicbrainz.org/ws/2/release?fmt=json&limit=100&query='+encodeURIComponent(q)).then(r=>r.json()).then(d=>{
-    const vin=(d.releases||[]).filter(r=>(r.media||[]).some(m=>/vinyl/i.test(m.format||'')));
-    if(!vin.length&&again)return again();
+  const MB='https://musicbrainz.org/ws/2/',el0=()=>$('vlist');let last=0;
+  const mb=(path,tries=2)=>new Promise(res=>setTimeout(res,Math.max(0,last+1100-Date.now()))).then(()=>{last=Date.now();return fetch(MB+path+(path.includes('?')?'&':'?')+'fmt=json')})
+    .then(r=>{if(r.status===503&&tries>1)return mb(path,tries-1).then(d=>({json:()=>d}));if(!r.ok)throw new Error(r.status);return r}).then(r=>r.json());
+  const isVin=r=>(r.media||[]).some(m=>/vinyl/i.test(m.format||''));
+  const show=vin=>{
     const seen=new Set();vList=[];
     for(const r of vin){const dis=(r.disambiguation||'').trim(),key=dis.toLowerCase()||'standard';if(seen.has(key))continue;seen.add(key);
       const look=parseLook(dis),li=(r['label-info']||[])[0]||{};
       const am=((r['artist-credit']||[]).map(c=>c.name||'').join(' ').toLowerCase().split(/\W+/).some(w=>w.length>2&&a.a.toLowerCase().includes(w)))?1:0;
       vList.push({am,t:r.title||'',cp:{v:tc(dis)||'Colour not listed',fx:look.fx,c:look.c,l:'#e9e9e9',w:(r.media||[]).length>1?(r.media.length+'LP'):'LP',ed:dis?'Listed on MusicBrainz':'Standard pressing'},y:(r.date||'').slice(0,4),lab:(li.label||{}).name||'',cat:li['catalog-number']||'',country:r.country||''})}
-    vList.sort((x,y)=>(y.am-x.am)||((y.cp.v!=='Colour not listed')-(x.cp.v!=='Colour not listed')));vList=vList.slice(0,24);
-    const el=$('vlist');if(!el)return;
-    el.innerHTML=(vList.length?vList.map((v,i)=>`<button data-v="${i}">${disc(v.cp)}<span></span><span><b>${esc(v.cp.v)}</b><br><span class="mut sm">${[v.t,v.y,v.country,v.lab,v.cat].filter(Boolean).map(esc).join(' · ')}</span></span></button>`).join(''):'<p class="mut">MusicBrainz doesn’t list a vinyl pressing of this album yet.</p>')+`<p class="sm"><a href="https://www.discogs.com/search/?type=release&format_exact=Vinyl&q=${encodeURIComponent(a.a+' '+clean)}" target="_blank" rel="noopener">See its vinyl variants on Discogs</a>, then set the look below.</p>`})
-    .catch(()=>{const el=$('vlist');if(el)el.innerHTML='<p class="mut">Couldn’t reach MusicBrainz. Set the look yourself below.</p>'});
-  go(`release:(${lq(clean)}) AND format:vinyl`,()=>go(`releasegroup:(${lq(clean)}) AND format:vinyl`,()=>go(`release:(${lq(clean)}) AND artist:(${lq(a.a)})`)))}
+    vList.sort((x,y)=>(y.am-x.am)||((y.cp.v!=='Colour not listed')-(x.cp.v!=='Colour not listed')));vList=vList.slice(0,40);
+    const el=el0();if(!el)return;
+    el.innerHTML=(vList.length?vList.map((v,i)=>`<button data-v="${i}">${disc(v.cp)}<span></span><span><b>${esc(v.cp.v)}</b><br><span class="mut sm">${[v.t,v.y,v.country,v.lab,v.cat].filter(Boolean).map(esc).join(' · ')}</span></span></button>`).join(''):'<p class="mut">MusicBrainz doesn’t list a vinyl pressing of this album yet.</p>')+`<p class="sm"><a href="https://www.discogs.com/search/?type=release&format_exact=Vinyl&q=${encodeURIComponent(a.a+' '+clean)}" target="_blank" rel="noopener">See its vinyl variants on Discogs</a>, then set the look below.</p>`};
+  const search=q=>mb('release?limit=100&query='+encodeURIComponent(q)).then(d=>(d.releases||[]).filter(isVin));
+  // 1) find the album's release group, then list every release in it (this catches pressings that search misses)
+  mb('release-group?limit=5&query='+encodeURIComponent(`releasegroup:(${lq(clean)}) AND artist:(${lq(a.a)})`))
+    .then(d=>(d['release-groups']||[]).filter(g=>(g.score||0)>=85).slice(0,2))
+    .then(async gs=>{let vin=[];for(const g of gs){const d=await mb('release?release-group='+g.id+'&inc=media+labels+artist-credits&limit=100');vin=vin.concat((d.releases||[]).filter(isVin))}
+      if(!vin.length)vin=await search(`release:(${lq(clean)}) AND artist:(${lq(a.a)}) AND format:vinyl`);
+      if(!vin.length)vin=await search(`release:(${lq(clean)}) AND format:vinyl`);
+      show(vin)})
+    .catch(()=>{const el=el0();if(el)el.innerHTML='<p class="mut">Couldn’t reach MusicBrainz just now. Try again in a moment, or set the look yourself below.</p>'+`<p class="sm"><a href="https://www.discogs.com/search/?type=release&format_exact=Vinyl&q=${encodeURIComponent(a.a+' '+clean)}" target="_blank" rel="noopener">See its vinyl variants on Discogs</a></p>`})}
 function pruneSearch(keep){for(let i=recs.length-1;i>=0;i--){const r=recs[i];if(r.id.slice(0,4)==='u-it'&&r.id!==keep&&!col.some(x=>x.r===r.id))recs.splice(i,1)}}
 function useVariant(v){const a=vAlb,id='u-it'+a.id+'-'+Date.now().toString(36);
   pruneSearch(id);recs.push({id,t:a.t,a:a.a,y:+a.y||'',lab:v.lab||'Not set',cat:v.cat||'Not set',img:a.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[{...v.cp,v:tc(v.cp.v)}]});
