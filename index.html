@@ -234,7 +234,7 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
     <div class="chips" id="chips" style="margin-bottom:14px"></div>
     <div class="row" id="crates" style="margin-bottom:24px"></div>
     <div class="grid" id="grid"></div>
-    <p class="note" style="margin-top:24px">Real releases, with catalog numbers and barcodes checked against record shop listings. Covers load from the Cover Art Archive when you're online, and disc colours are drawn from the variant names, not from photos.</p>
+    <p class="note" style="margin-top:24px">Real releases, with catalog numbers and barcodes checked against record shop listings. Covers load from the Cover Art Archive and Apple Music when you're online, and disc colours are drawn from the variant names, not from photos.</p>
   </section>
 
   <section class="view" id="v-friends">
@@ -367,7 +367,7 @@ function disc(cp,spin){
 }
 /* album art, generated */
 function cover(rec){
-  const u=art[rec.id]&&CAA+art[rec.id]+'/front-500';return `<span class="art" data-art="${esc(rec.id)}">${coverPh(rec)}${u?`<img src="${esc(u)}" alt="" onerror="this.remove()">`:''}</span>`}
+  const v=art[rec.id],u=v&&(v.startsWith('http')?v:CAA+v+'/front-500');return `<span class="art" data-art="${esc(rec.id)}">${coverPh(rec)}${u?`<img src="${esc(u)}" alt="" onerror="this.remove()">`:''}</span>`}
 function coverPh(rec){
   const [a,b,c]=rec.cv,words=rec.t.split(' '),lines=[];let cur='';
   for(const w of words){if((cur+' '+w).trim().length>11&&cur){lines.push(cur);cur=w}else cur=(cur+' '+w).trim()}lines.push(cur);
@@ -376,7 +376,7 @@ function coverPh(rec){
 }
 /* real album covers: plain image links to the Cover Art Archive (MusicBrainz), no script needed; title card shows if offline */
 const CAA='https://coverartarchive.org/';
-const art={ts:'release-group/1a304bed-1abe-4a26-b3c6-e582d91739a4',be:'release/02316231-c02a-4742-ba7b-e458fcb52fc5',or:'release/9396f8b3-fcdc-44bc-a6b4-010dd0053fdb',pf:'release/2b0da721-942a-440c-86b7-63dd01fe3081',fm:'release/e66470b4-695f-44d8-9697-943a3a50c839',am:'release/ca09fd35-3f93-4c24-97e9-8505f4c4054d',lg:'release-group/0636a1c7-9094-4b8f-a7e8-b713ae204516',bs:'release/2ca2bec1-e35a-3d4f-97dd-3069486a73c6'};
+const art={ts:'https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/8b/59/4b/8b594b75-5a1a-9a39-e003-b227d09d5b37/22UM1IM07364.rgb.jpg/600x600bb.jpg',be:'release/02316231-c02a-4742-ba7b-e458fcb52fc5',or:'release/9396f8b3-fcdc-44bc-a6b4-010dd0053fdb',pf:'release-group/f5093c06-23e3-404f-aeaa-40f72885ee3a',fm:'release/e66470b4-695f-44d8-9697-943a3a50c839',am:'release/ca09fd35-3f93-4c24-97e9-8505f4c4054d',lg:'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/a2/ef/13/a2ef13a0-cc37-6c4b-1ba8-1a29345030d0/886444143615.jpg/600x600bb.jpg',bs:'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/2b/7d/9a/2b7d9a86-ff59-f9fe-37ec-363b44f54d18/075992727228.jpg/600x600bb.jpg'};
 function findArt(){}
 const fxName={solid:'Solid',translucent:'Translucent',splatter:'Splatter',marble:'Marble',swirl:'Swirl',half:'Split colour',picture:'Picture disc'};
 
