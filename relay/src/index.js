@@ -1,69 +1,102 @@
 // NEHub Discogs relay — a Cloudflare Worker.
 // It keeps your Discogs token secret (the DISCOGS_TOKEN secret) and returns the vinyl versions of an album.
-// The app calls:  GET https://<your-worker>.workers.dev/variants?artist=...&title=...
+// Routes:
+//   GET /health                          -> is the token set, and does Discogs accept it (never shows the token)
+//   GET /master?artist=...&title=...     -> { master } : just the Discogs master id (1 Discogs call)
+//   GET /variants?artist=...&title=...   -> { master, versions: [...] }  (add &master=ID to skip the search)
+// Discogs limits requests per IP, and Cloudflare Workers share IPs, so this relay retries politely on 429
+// and remembers answers in memory for a while.
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Content-Type': 'application/json; charset=utf-8',
 };
+const MEMO = new Map(); // per-instance memory cache: key -> { at, body }
+const MEMO_MS = 6 * 60 * 60 * 1000;
 
 export default {
-  async fetch(req, env, ctx) {
+  async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const url = new URL(req.url);
-    if (url.pathname !== '/variants') return json({ error: 'not found' }, 404);
-    if (!env.DISCOGS_TOKEN) return json({ error: 'DISCOGS_TOKEN secret is not set' }, 500);
+    const token = (env.DISCOGS_TOKEN || '').trim();
+    const dg = (path) => discogs(path, token);
+
+    if (url.pathname === '/health') {
+      const out = { tokenSet: !!token, discogsStatus: null, tokenWorks: false };
+      if (token) {
+        try {
+          const r = await fetch('https://api.discogs.com/oauth/identity', { headers: headers(token) });
+          out.discogsStatus = r.status;
+          out.tokenWorks = r.ok;
+          out.rateLimitRemaining = r.headers.get('X-Discogs-Ratelimit-Remaining');
+        } catch (e) { out.discogsStatus = 'unreachable'; }
+      }
+      return json(out);
+    }
+    if (url.pathname !== '/variants' && url.pathname !== '/master') return json({ error: 'not found' }, 404);
+    if (!token) return json({ error: 'DISCOGS_TOKEN secret is not set', versions: [] }, 500);
 
     const artist = (url.searchParams.get('artist') || '').slice(0, 120);
     const title = (url.searchParams.get('title') || '').slice(0, 160);
-    if (!title) return json({ error: 'title is required' }, 400);
+    let master = (url.searchParams.get('master') || '').replace(/\D/g, '') || null;
+    if (!title && !master) return json({ error: 'title is required' }, 400);
 
-    // Answers are cached for a day, so repeat lookups don't use up the Discogs limit.
-    const cache = caches.default;
-    const key = new Request(`https://nehub-cache/variants?a=${encodeURIComponent(artist.toLowerCase())}&t=${encodeURIComponent(title.toLowerCase())}`);
-    const hit = await cache.match(key);
-    if (hit) return hit;
-
-    const dg = async (path) => {
-      const r = await fetch('https://api.discogs.com' + path, {
-        headers: { Authorization: 'Discogs token=' + env.DISCOGS_TOKEN, 'User-Agent': 'NEHubPrototype/0.1' },
-      });
-      if (!r.ok) throw new Error('Discogs ' + r.status);
-      return r.json();
-    };
+    const key = url.pathname + '|' + artist.toLowerCase() + '|' + title.toLowerCase() + '|' + (master || '');
+    const memo = MEMO.get(key);
+    if (memo && Date.now() - memo.at < MEMO_MS) return json(memo.body, 200, 86400);
 
     try {
-      let versions = [];
-      // 1) Find the album (the "master"), then list all its vinyl versions.
-      const masters = await dg('/database/search?' + new URLSearchParams({ type: 'master', artist, release_title: title, per_page: '5' }));
-      const master = (masters.results || [])[0];
-      if (master) {
-        for (let page = 1; page <= 3; page++) {
-          const v = await dg(`/masters/${master.id}/versions?` + new URLSearchParams({ format: 'Vinyl', per_page: '100', page: String(page) }));
-          versions = versions.concat((v.versions || []).map((x) => ({
-            id: x.id, title: x.title, format: x.format || '', label: x.label || '', catno: x.catno || '',
-            country: x.country || '', year: x.released || '', thumb: x.thumb || '',
-          })));
-          if (!v.pagination || page >= v.pagination.pages) break;
-        }
+      if (!master) {
+        const found = await dg('/database/search?' + new URLSearchParams({ type: 'master', artist, release_title: title, per_page: '3' }));
+        master = ((found.results || [])[0] || {}).id || null;
       }
-      // 2) No master (common for small releases): search vinyl releases directly.
-      if (!versions.length) {
+      if (url.pathname === '/master') return remember(key, { master });
+
+      let versions = [];
+      if (master) {
+        const v = await dg(`/masters/${master}/versions?` + new URLSearchParams({ format: 'Vinyl', per_page: '100' }));
+        versions = (v.versions || []).map((x) => ({
+          id: x.id, title: x.title, format: x.format || '', label: x.label || '', catno: x.catno || '',
+          country: x.country || '', year: x.released || '', thumb: x.thumb || '',
+        }));
+      } else {
         const rel = await dg('/database/search?' + new URLSearchParams({ type: 'release', artist, release_title: title, format: 'Vinyl', per_page: '100' }));
         versions = (rel.results || []).map((x) => ({
           id: x.id, title: x.title, format: (x.format || []).join(', '), label: (x.label || [])[0] || '',
           catno: x.catno || '', country: x.country || '', year: x.year || '', thumb: x.thumb || '',
         }));
       }
-      const res = json({ master: master ? master.id : null, versions }, 200, 86400);
-      ctx.waitUntil(cache.put(key, res.clone()));
-      return res;
+      return remember(key, { master, versions });
     } catch (e) {
-      return json({ error: String(e.message || e), versions: [] }, 502);
+      return json({ error: String(e.message || e), master, versions: [] }, 502);
     }
   },
 };
+
+function headers(token) {
+  return { Authorization: 'Discogs token=' + token, 'User-Agent': 'NEHubPrototype/0.2 +https://github.com/boblewis75-boop/Nehub-prototype' };
+}
+
+// One Discogs call, retried up to 3 times when Discogs says "slow down" (429).
+async function discogs(path, token) {
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch('https://api.discogs.com' + path, { headers: headers(token) });
+    if (r.ok) return r.json();
+    if (r.status === 429 && attempt < 3) {
+      const wait = Math.min(4000, (Number(r.headers.get('Retry-After')) || 0) * 1000 || 1200 * (attempt + 1));
+      await new Promise((res) => setTimeout(res, wait));
+      continue;
+    }
+    throw new Error('Discogs ' + r.status);
+  }
+}
+
+function remember(key, body) {
+  if (MEMO.size > 500) MEMO.clear();
+  MEMO.set(key, { at: Date.now(), body });
+  return json(body, 200, 86400);
+}
 
 function json(body, status = 200, maxAge = 0) {
   return new Response(JSON.stringify(body), {
