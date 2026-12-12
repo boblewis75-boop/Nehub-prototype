@@ -495,24 +495,30 @@ function openVariants(a){vAlb=a;vList=[];
   // 1) find the album's release group, then list every release in it (this catches pressings that search misses)
   let dgRows=[];
   const RL=DG_RELAY.replace(/\/$/,''),qs='artist='+encodeURIComponent(a.a)+'&title='+encodeURIComponent(clean),getJ=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
-  // Ask the relay only for the album's Discogs id, then read its vinyl versions straight from Discogs on this device (no token needed),
-  // so the shared relay uses as few Discogs calls as possible. If that fails, the relay fetches the versions itself.
-  const dgp=!DG_RELAY?Promise.resolve({versions:[]}):getJ(RL+'/master?'+qs).then(m=>!m.master?getJ(RL+'/variants?'+qs):
-      getJ('https://api.discogs.com/masters/'+m.master+'/versions?format=Vinyl&per_page=100').then(v=>({versions:(v.versions||[]).map(x=>({title:x.title,format:x.format,label:x.label,catno:x.catno,country:x.country,year:x.released}))}))
-      .catch(()=>getJ(RL+'/variants?'+qs+'&master='+m.master))).catch(()=>getJ(RL+'/variants?'+qs)).catch(()=>({versions:[]}));
-  dgp.then(d=>{const seen=new Set();dgRows=(d.versions||[]).map(x=>{const col=dgColour(x.format),look=parseLook(col||x.format),n=+((x.format||'').match(/(\d+)\s*x\s*(?:lp|vinyl)/i)||[])[1]||1;
+  const dgMap=vs=>{const seen=new Set();return (vs||[]).map(x=>{const col=dgColour(x.format),look=parseLook(col||x.format),n=+((x.format||'').match(/(\d+)\s*x\s*(?:lp|vinyl)/i)||[])[1]||1;
       return {am:1,t:x.title||'',cp:{v:tc(col)||'Colour not listed',fx:look.fx,c:look.c,l:'#e9e9e9',w:n>1?n+'LP':'LP',ed:'Listed on Discogs'},y:x.year||'',lab:x.label||'',cat:x.catno||'',country:x.country||''}})
     .filter(v=>{const k=v.cp.v.toLowerCase()+'|'+v.cat;if(seen.has(k))return false;seen.add(k);return true})
-    .sort((x,y)=>(y.cp.v!=='Colour not listed')-(x.cp.v!=='Colour not listed'));
-    if(dgRows.length)show([],dgRows)}).then(()=>
+    .sort((x,y)=>(y.cp.v!=='Colour not listed')-(x.cp.v!=='Colour not listed'))};
+  // Discogs versions read straight from Discogs on this device: no token, and the limit counts this device only.
+  const dgDirect=id=>getJ('https://api.discogs.com/masters/'+id+'/versions?format=Vinyl&per_page=100').then(v=>(v.versions||[]).map(x=>({title:x.title,format:x.format,label:x.label,catno:x.catno,country:x.country,year:x.released})));
+  const fail=()=>{const el=el0();if(el)el.innerHTML='<p class="mut">Couldn’t reach MusicBrainz just now. Try again in a moment, or set the look yourself below.</p>'+`<p class="sm"><a href="https://www.discogs.com/search/?type=release&format_exact=Vinyl&q=${encodeURIComponent(a.a+' '+clean)}" target="_blank" rel="noopener">See its vinyl variants on Discogs</a></p>`};
   mb('release-group?limit=5&query='+encodeURIComponent(`releasegroup:(${lq(clean)}) AND artist:(${lq(a.a)})`))
     .then(d=>(d['release-groups']||[]).filter(g=>(g.score||0)>=85).slice(0,2))
-    .then(async gs=>{let vin=[];for(const g of gs){const d=await mb('release?release-group='+g.id+'&inc=media+labels+artist-credits&limit=100');vin=vin.concat((d.releases||[]).filter(isVin))}
+    .then(async gs=>{
+      // 1) MusicBrainz links most albums to their Discogs "master": use that link to get every Discogs pressing.
+      for(const g of gs){if(dgRows.length)break;const rg=await mb('release-group/'+g.id+'?inc=url-rels');
+        const m=(rg.relations||[]).map(r=>((r.url||{}).resource||'').match(/discogs\.com\/master\/(\d+)/)).find(Boolean);
+        if(m){try{dgRows=dgMap(await dgDirect(m[1]))}catch(e){}}}
+      if(dgRows.length)show([],dgRows);
+      // 2) MusicBrainz's own vinyl releases.
+      let vin=[];for(const g of gs){const d=await mb('release?release-group='+g.id+'&inc=media+labels+artist-credits&limit=100');vin=vin.concat((d.releases||[]).filter(isVin))}
       if(!vin.length)vin=await search(`release:(${lq(clean)}) AND artist:(${lq(a.a)}) AND format:vinyl`);
-      if(!vin.length)vin=await search(`release:(${lq(clean)}) AND format:vinyl`);
-      if(!vin.length&&!dgRows.length&&mbFail){const el=el0();if(el)el.innerHTML='<p class="mut">Couldn’t reach MusicBrainz just now. Try again in a moment, or set the look yourself below.</p>'+`<p class="sm"><a href="https://www.discogs.com/search/?type=release&format_exact=Vinyl&q=${encodeURIComponent(a.a+' '+clean)}" target="_blank" rel="noopener">See its vinyl variants on Discogs</a></p>`;return}
+      if(!vin.length&&!dgRows.length)vin=await search(`release:(${lq(clean)}) AND format:vinyl`);
+      // 3) No Discogs link on MusicBrainz: ask the relay to find the album on Discogs.
+      if(!dgRows.length&&DG_RELAY){const d=await getJ(RL+'/master?'+qs).then(m=>m.master?dgDirect(m.master).then(v=>({versions:v})).catch(()=>getJ(RL+'/variants?'+qs+'&master='+m.master)):getJ(RL+'/variants?'+qs)).catch(()=>({versions:[]}));dgRows=dgMap(d.versions)}
+      if(!vin.length&&!dgRows.length&&mbFail)return fail();
       show(vin,dgRows)})
-    .catch(()=>{if(dgRows.length)return;const el=el0();if(el)el.innerHTML='<p class="mut">Couldn’t reach MusicBrainz just now. Try again in a moment, or set the look yourself below.</p>'+`<p class="sm"><a href="https://www.discogs.com/search/?type=release&format_exact=Vinyl&q=${encodeURIComponent(a.a+' '+clean)}" target="_blank" rel="noopener">See its vinyl variants on Discogs</a></p>`}))}
+    .catch(()=>{if(!dgRows.length)fail()})}
 function pruneSearch(keep){for(let i=recs.length-1;i>=0;i--){const r=recs[i];if(r.id.slice(0,4)==='u-it'&&r.id!==keep&&!col.some(x=>x.r===r.id))recs.splice(i,1)}}
 function useVariant(v){const a=vAlb,id='u-it'+a.id+'-'+Date.now().toString(36);
   pruneSearch(id);recs.push({id,t:a.t,a:a.a,y:+a.y||'',lab:v.lab||'Not set',cat:v.cat||'Not set',img:a.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[{...v.cp,v:tc(v.cp.v)}]});
