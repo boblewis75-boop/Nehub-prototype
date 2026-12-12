@@ -396,8 +396,8 @@ function renderNP(){
   const rec=R(np.r),cp=rec.cp[np.c],tr=rec.tr[np.t];
   $('platter').innerHTML=disc(cp,true);
   for(const id of ['npTime','npList','npBtns'])$(id).hidden=!!np.idle;
-  if(np.idle){$('deck').classList.remove('paused');$('npCover').innerHTML=cover(rec);$('npSide').textContent='Idle';$('npTrack').textContent='Nothing playing yet';
-    $('npArtist').textContent='On the platter: '+rec.t+' · '+rec.a;
+  if(np.idle){$('deck').classList.remove('paused');$('npCover').innerHTML=cover(rec);$('npSide').textContent='Idle';$('npTrack').textContent=rec.t;
+    $('npArtist').textContent=rec.a;
     $('npPills').innerHTML=`<span class="pill"><i style="background:${cp.c[0]}"></i>${esc(cp.v)}</span><span class="pill">${fxName[cp.fx]}</span>`;renderDet();return}
   $('deck').classList.toggle('paused',!np.play);
   $('npCover').innerHTML=cover(rec);
