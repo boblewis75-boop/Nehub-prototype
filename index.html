@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NEHub prototype</title>
-<meta name="claude:search" content="A clickable prototype of a vinyl record collecting app. It has a now-playing screen with a spinning turntable that draws the exact colour variant of the record, a collection shelf, friends with taste matching, barcode lookup to add records, crates, badges, notifications, a setup helper, a feed of listener thoughts, a shop of trusted sellers with a wantlist, listening history, and a beginner guide to finishes, care and record grading. Dark record-shop look with colourful discs, similar in purpose to Discogs or a music recognition app.">
+<meta name="claude:search" content="A clickable prototype of a vinyl record collecting app. It has a now-playing screen with a spinning turntable that idles on a default record until a song is detected, that draws the exact colour variant of the record, a collection shelf, friends with taste matching, barcode lookup to add records, crates, badges, notifications, a setup helper, a feed of listener thoughts, a shop of trusted sellers with a wantlist, listening history, and a beginner guide to finishes, care and record grading. Dark record-shop look with colourful discs, similar in purpose to Discogs or a music recognition app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#14100e;--s1:#1e1814;--s2:#2a221c;--ln:#3a3029;--ink:#f6eee6;--mut:#b8a898;--ac:#ff5a36;--tl:#45c2b1}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{line-height:1.05;margin:0;font-weight:800}
@@ -209,10 +210,10 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
       <div class="meta">
         <div class="head"><div class="cv" id="npCover"></div><div><p class="mut sm" id="npSide"></p><h1 id="npTrack"></h1><p id="npArtist"></p></div></div>
         <div class="row" id="npPills"></div>
-        <div><div class="bar"><b id="npBar"></b></div><div class="times"><span id="npPos">0:00</span><span id="npLen"></span></div></div>
+        <div id="npTime"><div class="bar"><b id="npBar"></b></div><div class="times"><span id="npPos">0:00</span><span id="npLen"></span></div></div>
         <div class="detect" id="detect"></div>
         <ul class="tl" id="npList"></ul>
-        <div class="row"><button id="npPause">Pause</button><button id="npLog">Log this play</button><button id="npThought">Write a thought</button><button id="npShare">Share</button></div>
+        <div class="row" id="npBtns"><button id="npPause">Pause</button><button id="npLog">Log this play</button><button id="npThought">Write a thought</button><button id="npShare">Share</button></div>
       </div>
     </div>
     <div class="why">
@@ -320,7 +321,7 @@ let col=[['ts',0],['be',0],['be',1],['or',0],['pf',0],['fm',0],['am',0]].map(([r
 const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem('nehub2-'+k));localStorage.setItem('nehub2-'+k,JSON.stringify(v))}catch(e){return null}};
 const pick=store('pick')||{};
 let plays=[],want=[],fol=['firstspin_maya','cratedigger_jo','groovegarden'],myName='you',crates=[{n:'Sunday morning',ids:[4,5,1]},{n:'Party starters',ids:[0,3,6]}],got=[],seen=[],cr=-1,openRp=-1;
-const save=()=>{store('state',{recs:recs.filter(r=>r.id[0]==='u'),col,posts,plays,want,fol,myName,crates,got,seen});checkBadges();renderBell()};
+const save=()=>{store('state',{recs:recs.filter(r=>r.id[0]==='u'),col,posts,plays,want,fol,myName,crates,got,seen,defRec});checkBadges();renderBell()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
@@ -388,10 +389,14 @@ function route(){const v=views.includes(location.hash.slice(1))?location.hash.sl
 addEventListener('hashchange',route);
 
 /* now playing */
-let np={r:'ts',c:0,t:2,pos:64,play:true},det={s:'idle'};
+let np={idle:true,r:'ts',c:0,t:0,pos:0,play:true},det={s:'idle'},defRec=null;
 function renderNP(){
   const rec=R(np.r),cp=rec.cp[np.c],tr=rec.tr[np.t];
   $('platter').innerHTML=disc(cp,true);
+  for(const id of ['npTime','npList','npBtns'])$(id).hidden=!!np.idle;
+  if(np.idle){$('deck').classList.remove('paused');$('npCover').innerHTML=cover(rec);$('npSide').textContent='Idle';$('npTrack').textContent='Nothing playing yet';
+    $('npArtist').textContent='On the platter: '+rec.t+' · '+rec.a;
+    $('npPills').innerHTML=`<span class="pill"><i style="background:${cp.c[0]}"></i>${esc(cp.v)}</span><span class="pill">${fxName[cp.fx]}</span>`;renderDet();return}
   $('deck').classList.toggle('paused',!np.play);
   $('npCover').innerHTML=cover(rec);
   $('npSide').textContent='Side '+tr[0][0]+' · track '+tr[0];
@@ -402,9 +407,9 @@ function renderNP(){
   $('npLen').textContent=fmt(tr[2]);$('npPause').textContent=np.play?'Pause':'Resume';
   tick(0);renderDet();
 }
-function tick(d){const rec=R(np.r),tr=rec.tr[np.t];np.pos+=d;
+function tick(d){if(np.idle)return;const rec=R(np.r),tr=rec.tr[np.t];np.pos+=d;
   if(np.pos>=tr[2]){const nx=rec.tr[np.t+1];
-    if(!nx){np.pos=tr[2];np.play=false;logPlay();det={s:'done'};renderNP();return}
+    if(!nx){logPlay();np={idle:true,r:np.r,c:np.c,t:0,pos:0,play:true};det={s:'done'};renderNP();return}
     np.t++;np.pos=0;if(nx[0][0]!==tr[0][0]){np.play=false;det={s:'flip',a:tr[0][0],b:nx[0][0]}}renderNP();return}
   $('npBar').style.width=(np.pos/tr[2]*100)+'%';$('npPos').textContent=fmt(np.pos)}
 setInterval(()=>{if(np.play)tick(1)},1000);
@@ -414,9 +419,13 @@ function renderDet(){
   else if(det.s==='choose'){const rec=R(det.r);
     e.innerHTML=`<div><b>Heard "${esc(rec.tr[det.t][1])}" from ${esc(rec.t)}.</b><p class="mut sm">You own ${col.filter(x=>x.r===det.r).length} copies. Which one is on the platter?</p></div><div class="copies">${col.filter(x=>x.r===det.r).map(x=>`<button data-c="${x.c}">${disc(rec.cp[x.c])}<span>${esc(rec.cp[x.c].v)}</span></button>`).join('')}</div>`;}
   else if(det.s==='flip')e.innerHTML=`<div class="listen"><div class="pulse" style="background:var(--ac)"></div><div style="flex:1"><b>Side ${det.a} is done.</b><p class="mut sm">Flip the record to side ${det.b}, then drop the needle.</p></div><button class="pri" id="flip">Flipped it</button></div>`;
-  else if(det.s==='done')e.innerHTML=`<div class="listen"><div class="pulse" style="background:var(--ac)"></div><div style="flex:1"><b>That's the whole record.</b><p class="mut sm">Added to your listening history.</p></div></div><div class="row"><button id="again">Play again</button><button class="pri" id="lsn">Listen</button></div>`;
+  else if(det.s==='done')e.innerHTML=`<div class="listen"><div class="pulse" style="background:var(--ac)"></div><div style="flex:1"><b>That's the whole record.</b><p class="mut sm">Added to your listening history.</p></div></div><div class="row"><button class="pri" id="lsn">Listen</button></div>`;
+  else if(np.idle)e.innerHTML=`<div class="listen"><div class="pulse"></div><div style="flex:1"><b>Waiting for music</b><p class="mut sm">Tap Listen when a record is playing. Until then, your default record spins here.</p></div><button class="pri" id="lsn">Listen</button></div>
+    <label>Default record<select id="defSel">${col.map(x=>`<option value="${x.r}:${x.c}" ${x.r===np.r&&x.c===np.c?'selected':''}>${esc(R(x.r).t)} (${esc(R(x.r).cp[x.c].v)})</option>`).join('')}</select></label>
+    <p class="note">In the prototype, Listen picks a record from your shelf. The app would use the microphone.</p>`;
   else e.innerHTML=`<div class="listen"><div class="pulse"></div><div style="flex:1"><b>${det.s==='matched'?'Matched to your copy':'Detected from your speakers'}</b><p class="mut sm">Showing ${esc(R(np.r).cp[np.c].v)} from your shelf.</p></div><button class="pri" id="lsn">Listen</button></div><p class="note">In the prototype, Listen picks a record from your shelf. The app would use the microphone.</p>`;
 }
+$('detect').addEventListener('change',ev=>{if(ev.target.id!=='defSel')return;const [r,c]=ev.target.value.split(':');defRec=[r,+c];np={idle:true,r,c:+c,t:0,pos:0,play:true};save();renderNP()});
 $('detect').addEventListener('click',ev=>{
   if(ev.target.closest('#lsn')){det={s:'listening'};renderDet();
     setTimeout(()=>{const ids=[...new Set(col.map(x=>x.r))].filter(i=>i!==np.r);const r=ids[Math.floor(Math.random()*ids.length)]||np.r;const t=Math.floor(Math.random()*R(r).tr.length);
@@ -476,7 +485,7 @@ $('grid').onclick=e=>{const b=e.target.closest('[data-i]');if(b)showRec(+b.datas
 $('pickBtn').onclick=()=>{if(col.length)showRec(col[Math.floor(Math.random()*col.length)].i)};
 $('panel').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const x=col.find(y=>y.i===+e.target.dataset.i);if(!x)return;x[k]=k==='paid'?(parseFloat(e.target.value)||0):e.target.value;save();renderCol()});
 $('panel').addEventListener('click',e=>{const rm=e.target.closest('[data-rm]');if(rm){if(rm.dataset.sure){col=col.filter(y=>y.i!==+rm.dataset.rm);save();renderCol();fillRec();renderShop();shut()}else{rm.dataset.sure=1;rm.textContent='Tap again to remove'}return}
-  const p=e.target.closest('[data-play]');if(p){const x=col.find(y=>y.i===+p.dataset.play);np={r:x.r,c:x.c,t:0,pos:0,play:true};det={s:'idle'};renderNP();shut();location.hash='now'}});
+  const p=e.target.closest('[data-play]');if(p){const x=col.find(y=>y.i===+p.dataset.play);np={idle:true,r:x.r,c:x.c,t:0,pos:0,play:true};det={s:'idle'};renderNP();shut();location.hash='now';toast('On the platter. Tap Listen to detect the song.')}});
 
 /* add record with variant builder */
 let draft={t:'',a:'',v:'My variant',fx:'splatter',c:['#3a7bd5','#ffffff','#111111'],l:'#ffffff'};
@@ -627,7 +636,8 @@ function renderSetup(){const a=$('su1').value,b=$('su2').value,ch=['Turntable'],
 $('su1').onchange=renderSetup;$('su2').onchange=renderSetup;
 
 const sv=store('state');
-if(sv&&sv.col){(sv.recs||[]).forEach(r=>recs.push(r));col=sv.col.filter(x=>R(x.r));posts=sv.posts||posts;plays=sv.plays||[];want=sv.want||[];fol=sv.fol||fol;myName=sv.myName||myName;crates=sv.crates||crates;got=sv.got||[];seen=sv.seen||[]}
+if(sv&&sv.col){(sv.recs||[]).forEach(r=>recs.push(r));col=sv.col.filter(x=>R(x.r));posts=sv.posts||posts;plays=sv.plays||[];want=sv.want||[];fol=sv.fol||fol;myName=sv.myName||myName;crates=sv.crates||crates;got=sv.got||[];seen=sv.seen||[];defRec=sv.defRec||null}
+{const d=defRec&&col.find(x=>x.r===defRec[0]&&x.c===defRec[1])||col[0];if(d)np={idle:true,r:d.r,c:d.c,t:0,pos:0,play:true}}
 const gl={solid:'One opaque colour, classic black included.',translucent:'See-through colour. Hold it to a lamp and it glows.',splatter:'Flecks of colour thrown onto the base colour.',marble:'Colours mixed into streaks, so every copy is unique.',swirl:'Colours twisted outward from the centre.',half:'Two colours split down the middle.',picture:'Artwork printed under a clear layer.'};
 const smp={solid:['#141414'],translucent:['#e0413a'],splatter:['#2f6fd6','#ffffff','#f6c431'],marble:['#f4e3cf','#7a4bd1','#2a1840'],swirl:['#111111','#45c2b1'],half:['#f6c431','#1b1b1b'],picture:['#a7c7e7','#f4a6b8','#ffffff']};
 $('gloss').innerHTML=Object.keys(gl).map(k=>`<div>${disc({v:fxName[k],fx:k,c:smp[k],l:'#f6eee6'})}<h3 style="margin-top:8px">${fxName[k]}</h3><p class="mut sm">${gl[k]}</p></div>`).join('');
