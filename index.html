@@ -443,13 +443,50 @@ $('detect').addEventListener('click',ev=>{if(!ev.target.closest('#pickRec'))retu
   openP(`<div class="top" style="margin:0"><h2>Choose the record</h2><button data-x>Close</button></div>
   <form id="pkF" class="row"><input id="rq" type="search" placeholder="Search your records or any album" aria-label="Search albums" style="flex:1 1 220px;width:auto"><button type="submit">Search Apple Music</button></form>
   <div class="pk" id="rr"></div><div class="pk" id="rx"></div>
-  <p class="note">Albums from Apple Music show as black vinyl until you add the variant.</p>`);renderPick();$('rq').focus()});
+  <p class="note">After you pick an album, choose which pressing you own.</p>`);renderPick();$('rq').focus()});
 $('panel').addEventListener('input',e=>{if(e.target.id==='rq')renderPick()});
 $('panel').addEventListener('submit',e=>{if(e.target.id!=='pkF')return;e.preventDefault();const q=$('rq').value.trim();if(q)itSearch(q)});
 $('panel').addEventListener('click',e=>{const k=e.target.closest('[data-pk]');if(k){const [r,c]=k.dataset.pk.split(':');setDefault(r,+c);return}
-  const it=e.target.closest('[data-it]');if(it){const a=itRes[+it.dataset.it],id='u-it'+a.id;
-    if(!R(id))recs.push({id,t:a.t,a:a.a,y:+a.y||'',lab:'Not set',cat:'Not set',img:a.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[{v:'Black',fx:'solid',c:['#111111'],l:'#e9e9e9',w:'LP',ed:'Not set'}]});
-    setDefault(id,0)}});
+  const it=e.target.closest('[data-it]');if(it){openVariants(itRes[+it.dataset.it]);return}
+  const vb=e.target.closest('[data-v]');if(vb){useVariant(vList[+vb.dataset.v]);return}
+  if(e.target.closest('#cuse')){useVariant(customCp())}});
+$('panel').addEventListener('input',e=>{if(/^c(f|c0|c1)$/.test(e.target.id))$('cprev').innerHTML=disc(customCp().cp)});
+
+/* pressings: real vinyl releases and their colours from MusicBrainz, with a custom look as fallback */
+const COL={black:'#111111',white:'#f2f2f2',yellow:'#f4d23c',red:'#c8262c',blue:'#2f5fd0',green:'#2f9e5a',orange:'#f08a24',purple:'#7a3fb5',violet:'#8f5bd6',pink:'#f19cbb',gold:'#d4a72c',golden:'#d4a72c',silver:'#c0c0c0',clear:'#e8e8e8',grey:'#8a8a8a',gray:'#8a8a8a',brown:'#6b4a2e',cream:'#f1e3c4',bone:'#e8dcc6',beige:'#e3d3b0',teal:'#2a9d8f',turquoise:'#30c5c0',aqua:'#5fd3d3',cyan:'#3cc7d8',magenta:'#c2187a',lime:'#a6d23a',navy:'#1d2b5a',olive:'#6b7a2e',mint:'#9fe2bf',lavender:'#b9a6e3',lilac:'#c8a2c8',coral:'#ff6f61',tan:'#c9a77c',maroon:'#6d1a24',burgundy:'#6d1a24',crimson:'#b0172d',ruby:'#9b111e',emerald:'#1f8a5b',jade:'#3fa27a',sky:'#8ec9f0',cobalt:'#2346a8',sea:'#4fa3a5',ocean:'#2a6f97',smoke:'#7d7d85',smoky:'#7d7d85',glow:'#c9f27a',neon:'#e6ff3a',rose:'#e8a0a8',peach:'#f6b98c',amber:'#e3a21a',copper:'#b8733a',bronze:'#9c6b30',oxblood:'#5a1414',mustard:'#d9a521',canary:'#ffe74c',banana:'#f7e26b',lemon:'#f7e84a',cherry:'#b3122e',blood:'#8a0303',bottle:'#9ed1b4',milky:'#efe9dc',opaque:''};
+function parseLook(txt){const t=(txt||'').toLowerCase();if(/picture/.test(t))return {fx:'picture',c:['#a7c7e7','#f4a6b8','#ffffff']};
+  const cs=[];t.replace(/[a-z]+/g,w=>{if(COL[w]&&!cs.includes(COL[w]))cs.push(COL[w]);return w});
+  const fx=/splatter|splatt/.test(t)?'splatter':/marbl|smoke|smoky/.test(t)&&cs.length>1?'marble':/swirl|galaxy|vortex/.test(t)?'swirl':/split|half|side ?by ?side/.test(t)&&cs.length>1?'half':/translucent|transparent|clear|see.through|crystal/.test(t)?'translucent':'solid';
+  if(!cs.length)cs.push(fx==='translucent'?'#e8e8e8':'#111111');if(fx!=='solid'&&fx!=='translucent'&&cs.length<2)cs.push(cs[0]==='#111111'?'#f2f2f2':'#111111');
+  return {fx,c:cs}}
+let vList=[],vAlb=null;
+function customCp(){const fx=$('cf').value,c=[$('cc0').value,$('cc1').value];return {cp:{v:'Custom look',fx,c,l:'#e9e9e9',w:'LP',ed:'Not set'}}}
+function openVariants(a){vAlb=a;vList=[];
+  openP(`<div class="top" style="margin:0"><div><p class="mut sm">${esc(a.a)}</p><h2>Which pressing is yours?</h2></div><button data-x>Close</button></div>
+  <p class="mut sm">Vinyl pressings of ${esc(a.t)} from MusicBrainz, the open music database.</p>
+  <div class="pk" id="vlist"><p class="mut">Looking up pressings…</p></div>
+  <h3>Not listed? Set the look yourself</h3>
+  <div class="dgrid"><div id="cprev" style="max-width:180px"></div><div style="display:grid;gap:10px;align-content:start">
+  <label>Finish<select id="cf">${Object.entries(fxName).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
+  <div class="cols"><label>Main colour<input type="color" id="cc0" value="#f4d23c"></label><label>Effect colour<input type="color" id="cc1" value="#111111"></label></div>
+  <button class="pri" id="cuse">Use this look</button></div></div>`);
+  $('cprev').innerHTML=disc(customCp().cp);
+  const clean=a.t.replace(/[\(\[].*$/,'').replace(/[:\-–].*$/,'').trim()||a.t,lq=v=>v.replace(/[+\-!(){}\[\]^"~*?:\\\/&|]/g,' ');
+  const go=(q,again)=>fetch('https://musicbrainz.org/ws/2/release?fmt=json&limit=100&query='+encodeURIComponent(q)).then(r=>r.json()).then(d=>{
+    const vin=(d.releases||[]).filter(r=>(r.media||[]).some(m=>/vinyl/i.test(m.format||'')));
+    if(!vin.length&&again)return again();
+    const seen=new Set();vList=[];
+    for(const r of vin){const dis=(r.disambiguation||'').trim(),key=dis.toLowerCase()||'standard';if(seen.has(key))continue;seen.add(key);
+      const look=parseLook(dis),li=(r['label-info']||[])[0]||{};
+      vList.push({cp:{v:dis||'Standard black',fx:look.fx,c:look.c,l:'#e9e9e9',w:(r.media||[]).length>1?(r.media.length+'LP'):'LP',ed:dis?'Listed on MusicBrainz':'Standard pressing'},y:(r.date||'').slice(0,4),lab:(li.label||{}).name||'',cat:li['catalog-number']||'',country:r.country||''})}
+    vList.sort((x,y)=>(y.cp.v!=='Standard black')-(x.cp.v!=='Standard black'));vList=vList.slice(0,24);
+    const el=$('vlist');if(!el)return;
+    el.innerHTML=vList.length?vList.map((v,i)=>`<button data-v="${i}">${disc(v.cp)}<span></span><span><b>${esc(v.cp.v)}</b><br><span class="mut sm">${[v.y,v.country,v.lab,v.cat].filter(Boolean).map(esc).join(' · ')}</span></span></button>`).join(''):'<p class="mut">No vinyl pressings listed for this album yet. Set the look yourself below.</p>'})
+    .catch(()=>{const el=$('vlist');if(el)el.innerHTML='<p class="mut">Couldn’t reach MusicBrainz. Set the look yourself below.</p>'});
+  go(`release:(${lq(clean)}) AND artist:(${lq(a.a)})`,()=>go(`release:"${lq(clean)}"`))}
+function useVariant(v){const a=vAlb,id='u-it'+a.id+'-'+Date.now().toString(36);
+  recs.push({id,t:a.t,a:a.a,y:+a.y||'',lab:v.lab||'Not set',cat:v.cat||'Not set',img:a.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[v.cp]});
+  setDefault(id,0)}
 $('detect').addEventListener('click',ev=>{
   if(ev.target.closest('#lsn')){det={s:'listening'};renderDet();
     setTimeout(()=>{const ids=[...new Set(col.map(x=>x.r))].filter(i=>i!==np.r);const r=ids[Math.floor(Math.random()*ids.length)]||np.r;const t=Math.floor(Math.random()*R(r).tr.length);
