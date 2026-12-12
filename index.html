@@ -456,7 +456,7 @@ $('panel').addEventListener('input',e=>{if(/^c(f|c0|c1)$/.test(e.target.id))$('c
 /* pressings: real vinyl releases and their colours from MusicBrainz, with a custom look as fallback */
 const COL={black:'#111111',white:'#f2f2f2',yellow:'#f4d23c',red:'#c8262c',blue:'#2f5fd0',green:'#2f9e5a',orange:'#f08a24',purple:'#7a3fb5',violet:'#8f5bd6',pink:'#f19cbb',gold:'#d4a72c',golden:'#d4a72c',silver:'#c0c0c0',clear:'#e8e8e8',grey:'#8a8a8a',gray:'#8a8a8a',brown:'#6b4a2e',cream:'#f1e3c4',bone:'#e8dcc6',beige:'#e3d3b0',teal:'#2a9d8f',turquoise:'#30c5c0',aqua:'#5fd3d3',cyan:'#3cc7d8',magenta:'#c2187a',lime:'#a6d23a',navy:'#1d2b5a',olive:'#6b7a2e',mint:'#9fe2bf',lavender:'#b9a6e3',lilac:'#c8a2c8',coral:'#ff6f61',tan:'#c9a77c',maroon:'#6d1a24',burgundy:'#6d1a24',crimson:'#b0172d',ruby:'#9b111e',emerald:'#1f8a5b',jade:'#3fa27a',sky:'#8ec9f0',cobalt:'#2346a8',sea:'#4fa3a5',ocean:'#2a6f97',smoke:'#7d7d85',smoky:'#7d7d85',glow:'#c9f27a',neon:'#e6ff3a',rose:'#e8a0a8',peach:'#f6b98c',amber:'#e3a21a',copper:'#b8733a',bronze:'#9c6b30',oxblood:'#5a1414',mustard:'#d9a521',canary:'#ffe74c',banana:'#f7e26b',lemon:'#f7e84a',cherry:'#b3122e',blood:'#8a0303',bottle:'#9ed1b4',milky:'#efe9dc',opaque:''};
 function tc(x){return (x||'').replace(/(^|[\s\-/(&+])([a-z])/g,(m,p,c)=>p+c.toUpperCase())}
-function parseLook(txt){const t=(txt||'').toLowerCase();if(/picture/.test(t))return {fx:'picture',c:['#a7c7e7','#f4a6b8','#ffffff']};
+function parseLook(txt){const t=(txt||'').toLowerCase();if(/rainbow|multi.?colou?r|tie.?dye|psychedelic/.test(t))return {fx:'swirl',c:['#e8433a','#f4d23c','#2f9e5a','#2f5fd0','#8f5bd6']};if(/picture/.test(t))return {fx:'picture',c:['#a7c7e7','#f4a6b8','#ffffff']};
   const cs=[];t.replace(/[a-z]+/g,w=>{if(COL[w]&&!cs.includes(COL[w]))cs.push(COL[w]);return w});
   const fx=/splatter|splatt/.test(t)?'splatter':/marbl|smoke|smoky/.test(t)&&cs.length>1?'marble':/swirl|galaxy|vortex/.test(t)?'swirl':/split|half|side ?by ?side/.test(t)&&cs.length>1?'half':/translucent|transparent|clear|see.through|crystal/.test(t)?'translucent':'solid';
   if(!cs.length)cs.push(fx==='translucent'?'#e8e8e8':'#111111');if(fx!=='solid'&&fx!=='translucent'&&cs.length<2)cs.push(cs[0]==='#111111'?'#f2f2f2':'#111111');
@@ -466,6 +466,10 @@ function customCp(){const fx=$('cf').value,c=[$('cc0').value,$('cc1').value];ret
 const DG_RELAY='https://nehub-discogs.boblewis75.workers.dev';// Discogs relay (Cloudflare Worker) URL, e.g. https://nehub-discogs.NAME.workers.dev
 const DG_SKIP=/^(\d+x)?(lp|ep|vinyl|album|ltd|limited edition|lim|re|rp|rm|reissue|repress|remastered|stereo|mono|gatefold|gat|180 ?g(ram)?|140 ?g|12"|10"|7"|33 ?⅓ ?rpm|45 ?rpm|special edition|deluxe edition|dlx|numbered|num|club edition|promo|unofficial release|single sided|s\/sided|comp|compilation|mixtape|box set|all media|etched|record store day|rsd|indie exclusive|exclusive|misprint|test pressing|tp|w\/lbl|white label|copy protected|sampler|mini-album|maxi-single|single|unofficial|partially unofficial|enhanced|special|deluxe|anniversary edition|cardboard sleeve|vinyl ?lp)$/i;
 function dgColour(f){return (f||'').split(/,\s*/).filter(x=>x&&!DG_SKIP.test(x.trim())).join(', ')}
+function vRow(v){return `${disc(v.cp)}<span></span><span><b>${esc(v.cp.v)}</b><br><span class="mut sm">${[v.t,v.y,v.country,v.lab,v.cat].filter(Boolean).map(esc).join(' · ')}</span></span>`}
+// Colour from a Discogs release: the format's free text (e.g. "Lucky Rainbow"), else the words just before "vinyl" in the notes.
+function dgRelColour(info){if(info.t)return info.t;const STOP=/^(on|of|the|a|an|in|pressed|limited|copies|edition|ltd|to|and|with|heavyweight|\d.*|g|gram|180g|lp|standard|exclusive|black)$/i;
+  for(const m of (info.n||'').matchAll(/([^.\n]{0,60}?)\s+(?:colou?red\s+)?vinyl/gi)){let w=m[1].split(/\s+/).slice(-3);while(w.length&&STOP.test(w[0]))w.shift();if(w.length&&!STOP.test(w[w.length-1]))return w.join(' ')}return ''}
 function dgTok(){try{return localStorage.getItem('nehub2-dgtoken')||''}catch(e){return ''}}
 function openVariants(a){vAlb=a;vList=[];
   openP(`<div class="top" style="margin:0"><div><p class="mut sm">${esc(a.a)}</p><h2>Which pressing is yours?</h2></div><button data-x>Close</button></div>
@@ -495,7 +499,7 @@ function openVariants(a){vAlb=a;vList=[];
       vList.push({am,t:r.title||'',cp:{v:tc(dis)||'Colour not listed',fx:look.fx,c:look.c,l:'#e9e9e9',w:(r.media||[]).length>1?(r.media.length+'LP'):'LP',ed:dis?'Listed on MusicBrainz':'Standard pressing'},y:(r.date||'').slice(0,4),lab:(li.label||{}).name||'',cat:li['catalog-number']||'',country:r.country||''})}
     vList.sort((x,y)=>(y.am-x.am)||((y.cp.v!=='Colour not listed')-(x.cp.v!=='Colour not listed')));vList=vList.slice(0,40);
     const el=el0();if(!el)return;
-    el.innerHTML=(vList.length?vList.map((v,i)=>`<button data-v="${i}">${disc(v.cp)}<span></span><span><b>${esc(v.cp.v)}</b><br><span class="mut sm">${[v.t,v.y,v.country,v.lab,v.cat].filter(Boolean).map(esc).join(' · ')}</span></span></button>`).join(''):'<p class="mut">MusicBrainz doesn’t list a vinyl pressing of this album yet.</p>')+`<p class="sm"><a href="https://www.discogs.com/search/?type=release&format_exact=Vinyl&q=${encodeURIComponent(a.a+' '+clean)}" target="_blank" rel="noopener">See its vinyl variants on Discogs</a>, then set the look below.</p>`};
+    el.innerHTML=(vList.length?vList.map((v,i)=>`<button data-v="${i}">${vRow(v)}</button>`).join(''):'<p class="mut">MusicBrainz doesn’t list a vinyl pressing of this album yet.</p>')+`<p class="sm"><a href="https://www.discogs.com/search/?type=release&format_exact=Vinyl&q=${encodeURIComponent(a.a+' '+clean)}" target="_blank" rel="noopener">See its vinyl variants on Discogs</a>, then set the look below.</p>`};
   const search=q=>mb('release?limit=100&query='+encodeURIComponent(q)).then(d=>(d.releases||[]).filter(isVin));
   // 1) find the album's release group, then list every release in it (this catches pressings that search misses)
   let dgRows=[],dgNote='no link to this album found yet',master=null;
@@ -504,16 +508,25 @@ function openVariants(a){vAlb=a;vList=[];
   const getJ=(u,ms=9000)=>{const ac=typeof AbortController!=='undefined'?new AbortController():null,tm=ac&&setTimeout(()=>ac.abort(),ms);
     return tf(ac?[u,{signal:ac.signal}]:[u]).then(r=>{clearTimeout(tm);if(!r.ok)throw new Error(r.status);return r.json()},e=>{clearTimeout(tm);throw new Error(e&&e.name==='AbortError'?'timed out':'network')})};
   const dgMap=vs=>{const seen=new Set();return (vs||[]).map(x=>{const col=dgColour(x.format),look=parseLook(col||x.format),n=+((x.format||'').match(/(\d+)\s*x\s*(?:lp|vinyl)/i)||[])[1]||1;
-      return {am:1,t:x.title||'',cp:{v:tc(col)||'Colour not listed',fx:look.fx,c:look.c,l:'#e9e9e9',w:n>1?n+'LP':'LP',ed:'Listed on Discogs'},y:x.year||'',lab:x.label||'',cat:x.catno||'',country:x.country||''}})
+      return {am:1,dgid:x.id,t:x.title||'',cp:{v:tc(col)||'Colour not listed',fx:look.fx,c:look.c,l:'#e9e9e9',w:n>1?n+'LP':'LP',ed:'Listed on Discogs'},y:x.year||'',lab:x.label||'',cat:x.catno||'',country:x.country||''}})
     .filter(v=>{const k=v.cp.v.toLowerCase()+'|'+v.cat;if(seen.has(k))return false;seen.add(k);return true})
     .sort((x,y)=>(y.cp.v!=='Colour not listed')-(x.cp.v!=='Colour not listed'))};
   // Discogs needs a token for pressing lists. With a token saved on this device, ask Discogs directly (this device's own limit).
   const tok=dgTok(),tq=tok?'&token='+encodeURIComponent(tok):'';
-  const dgDirect=id=>getJ('https://api.discogs.com/masters/'+id+'/versions?format=Vinyl&per_page=100'+tq).then(v=>(v.versions||[]).map(x=>({title:x.title,format:x.format,label:x.label,catno:x.catno,country:x.country,year:x.released})));
+  const dgDirect=id=>getJ('https://api.discogs.com/masters/'+id+'/versions?format=Vinyl&per_page=100'+tq).then(v=>(v.versions||[]).map(x=>({id:x.id,title:x.title,format:x.format,label:x.label,catno:x.catno,country:x.country,year:x.released})));
   const tokForm=()=>tok?'':`<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><input id="dgTokIn" type="password" autocomplete="off" placeholder="Discogs token" style="flex:1;min-width:160px"><button id="dgTokSave">Save on this device</button></div><p class="mut sm">Your token stays in this browser only. Get one at Discogs › Settings › Developers.</p>`;
   const dgLine=()=>{const el=el0();if(!el||dgRows.length)return;el.insertAdjacentHTML('beforeend','<p class="mut sm">Discogs: '+esc(dgNote)+'</p>'+(master&&!tok?tokForm():''));
     const b=$('dgTokSave');if(b)b.onclick=()=>{const v=($('dgTokIn').value||'').trim();if(!v)return;localStorage.setItem('nehub2-dgtoken',v);toast('Discogs token saved on this device');openVariants(a)}};
   const fail=()=>{const el=el0();if(el)el.innerHTML='<p class="mut">Couldn’t reach MusicBrainz just now. Try again in a moment, or set the look yourself below.</p>'+`<p class="sm"><a href="https://www.discogs.com/search/?type=release&format_exact=Vinyl&q=${encodeURIComponent(a.a+' '+clean)}" target="_blank" rel="noopener">See its vinyl variants on Discogs</a></p>`;dgLine();if(el)el.insertAdjacentHTML('beforeend',dbgHtml())};
+  // Pressings without a colour in the list: read each release's details (about one a second, under Discogs' 60 a minute), remembered on this device.
+  const enrich=async()=>{if(!tok)return;const me=vAlb;const todo=vList.filter(v=>v.dgid&&v.cp.v==='Colour not listed').slice(0,40);
+    for(const v of todo){if(vAlb!==me||!el0())return;const ck='nehub2-dgrel-'+v.dgid;let info=null;try{info=JSON.parse(localStorage.getItem(ck)||'null')}catch(e){}
+      if(!info){await new Promise(r=>setTimeout(r,1100));if(vAlb!==me||!el0())return;
+        try{const r=await getJ('https://api.discogs.com/releases/'+v.dgid+'?token='+encodeURIComponent(tok),8000);
+          info={t:(r.formats||[]).filter(f=>/vinyl/i.test(f.name||'')).map(f=>f.text||'').filter(Boolean).join(', '),n:(r.notes||'').slice(0,800)};try{localStorage.setItem(ck,JSON.stringify(info))}catch(e){}}
+        catch(e){if(e.message==='429')await new Promise(r=>setTimeout(r,8000));continue}}
+      const col=dgRelColour(info);if(!col)continue;const look=parseLook(col);v.cp={...v.cp,v:tc(col),fx:look.fx,c:look.c};
+      const b=document.querySelector('#vlist [data-v="'+vList.indexOf(v)+'"]');if(b)b.innerHTML=vRow(v)}};
   const loadMaster=async src=>{dbg.push('Discogs album '+master+' (via '+src+')');
     if(tok){try{dgRows=dgMap(await dgDirect(master));if(!dgRows.length)dgNote='no vinyl pressings listed';return}catch(e){dgNote=e.message==='401'?'your saved token was refused, so save a new one':'couldn’t load pressings ('+e.message+')';if(e.message==='401')localStorage.removeItem('nehub2-dgtoken')}}
     if(DG_RELAY&&!dgRows.length){try{const d=await getJ(RL+'/variants?'+qs+'&master='+master,12000);dgRows=dgMap(d.versions);if(!dgRows.length)dgNote='no vinyl pressings listed';return}catch(e){if(!tok)dgNote='found the album, but Discogs is busy for the relay ('+e.message+'). Add your Discogs token below to load it from this device'}}
@@ -539,7 +552,7 @@ function openVariants(a){vAlb=a;vList=[];
       let vin=[];for(const g of gs){const d=await mb('release?release-group='+g.id+'&inc=media+labels+artist-credits&limit=100');vin=vin.concat((d.releases||[]).filter(isVin))}
       if(!vin.length&&!dgRows.length)vin=await search(`release:(${lq(clean)}) AND artist:(${lq(a.a)}) AND format:vinyl`);
       if(!vin.length&&!dgRows.length&&!mbOk)return fail();
-      show(vin,dgRows);dgLine();const el=el0();if(el)el.insertAdjacentHTML('beforeend',dbgHtml())})
+      show(vin,dgRows);dgLine();const el=el0();if(el)el.insertAdjacentHTML('beforeend',dbgHtml());enrich()})
     .catch(e=>{dbg.push('script error: '+(e&&e.message||e));if(!dgRows.length)fail();else{const el=el0();if(el)el.insertAdjacentHTML('beforeend',dbgHtml())}})}
 function pruneSearch(keep){for(let i=recs.length-1;i>=0;i--){const r=recs[i];if(r.id.slice(0,4)==='u-it'&&r.id!==keep&&!col.some(x=>x.r===r.id))recs.splice(i,1)}}
 function useVariant(v){const a=vAlb,id='u-it'+a.id+'-'+Date.now().toString(36);
