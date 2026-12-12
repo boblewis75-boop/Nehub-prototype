@@ -485,8 +485,9 @@ function openVariants(a){vAlb=a;vList=[];
     el.innerHTML=(vList.length?vList.map((v,i)=>`<button data-v="${i}">${disc(v.cp)}<span></span><span><b>${esc(v.cp.v)}</b><br><span class="mut sm">${[v.t,v.y,v.country,v.lab,v.cat].filter(Boolean).map(esc).join(' · ')}</span></span></button>`).join(''):'<p class="mut">MusicBrainz doesn’t list a vinyl pressing of this album yet.</p>')+`<p class="sm"><a href="https://www.discogs.com/search/?type=release&format_exact=Vinyl&q=${encodeURIComponent(a.a+' '+clean)}" target="_blank" rel="noopener">See its vinyl variants on Discogs</a>, then set the look below.</p>`})
     .catch(()=>{const el=$('vlist');if(el)el.innerHTML='<p class="mut">Couldn’t reach MusicBrainz. Set the look yourself below.</p>'});
   go(`release:(${lq(clean)}) AND format:vinyl`,()=>go(`releasegroup:(${lq(clean)}) AND format:vinyl`,()=>go(`release:(${lq(clean)}) AND artist:(${lq(a.a)})`)))}
+function pruneSearch(keep){for(let i=recs.length-1;i>=0;i--){const r=recs[i];if(r.id.slice(0,4)==='u-it'&&r.id!==keep&&!col.some(x=>x.r===r.id))recs.splice(i,1)}}
 function useVariant(v){const a=vAlb,id='u-it'+a.id+'-'+Date.now().toString(36);
-  recs.push({id,t:a.t,a:a.a,y:+a.y||'',lab:v.lab||'Not set',cat:v.cat||'Not set',img:a.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[v.cp]});
+  pruneSearch(id);recs.push({id,t:a.t,a:a.a,y:+a.y||'',lab:v.lab||'Not set',cat:v.cat||'Not set',img:a.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[v.cp]});
   setDefault(id,0)}
 $('detect').addEventListener('click',ev=>{
   if(ev.target.closest('#lsn')){det={s:'listening'};renderDet();
@@ -705,7 +706,7 @@ const smp={solid:['#141414'],translucent:['#e0413a'],splatter:['#2f6fd6','#fffff
 $('gloss').innerHTML=Object.keys(gl).map(k=>`<div>${disc({v:fxName[k],fx:k,c:smp[k],l:'#f6eee6'})}<h3 style="margin-top:8px">${fxName[k]}</h3><p class="mut sm">${gl[k]}</p></div>`).join('');
 $('grade').innerHTML=[['Mint (M)',100,'Sealed or never played'],['Near Mint (NM)',90,'Nearly perfect'],['VG+',75,'Light marks, still sounds great'],['VG',55,'Some surface noise in quiet parts'],['Good (G)',35,'Plays through, with noise'],['Poor (P)',15,'Damaged; for the sleeve only']].map(([n,w,d])=>`<div><b>${n}</b><span><i style="width:${w}%"></i><span class="mut sm">${d}</span></span></div>`).join('');
 $('heroDisc').innerHTML=disc(R('ts').cp[0],true);
-recs.forEach(findArt);checkBadges(true);route();renderNP();renderCol();renderFeed();fillRec();renderShop();renderFriends();renderBell();renderSetup();
+pruneSearch(defRec&&defRec[0]);recs.forEach(findArt);checkBadges(true);route();renderNP();renderCol();renderFeed();fillRec();renderShop();renderFriends();renderBell();renderSetup();
 }
 </script>
 </body>
