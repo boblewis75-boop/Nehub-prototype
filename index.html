@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NEHub prototype</title>
-<meta name="claude:search" content="A clickable prototype of a vinyl record collecting app. It has a now-playing screen with a spinning turntable that idles on a default record until a song is detected, that draws the exact colour variant of the record, a collection shelf, friends with taste matching, barcode lookup to add records, crates, badges, notifications, a setup helper, a feed of listener thoughts, a shop of trusted sellers with a wantlist, listening history, and a beginner guide to finishes, care and record grading. Dark record-shop look with colourful discs, similar in purpose to Discogs or a music recognition app.">
+<meta name="claude:search" content="A clickable prototype of a vinyl record collecting app. It has a now-playing screen with a spinning turntable that idles on a default record (picked from your shelf or found by album search) until a song is detected, that draws the exact colour variant of the record, a collection shelf, friends with taste matching, barcode lookup to add records, crates, badges, notifications, a setup helper, a feed of listener thoughts, a shop of trusted sellers with a wantlist, listening history, and a beginner guide to finishes, care and record grading. Dark record-shop look with colourful discs, similar in purpose to Discogs or a music recognition app.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&display=swap" rel="stylesheet">
 <style>
@@ -172,7 +172,8 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
 .badges div.off{opacity:.38}
 .badges svg{width:44px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,140%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:600;z-index:20;transition:transform .3s;max-width:calc(100% - 32px);text-align:center}
-.art{position:relative;display:block}.art img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;display:block}
+.art{position:relative;display:block}.art.dk::after{content:'';position:absolute;top:0;left:0;right:0;bottom:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.6);pointer-events:none;z-index:2}
+.pk{display:grid;gap:8px}.pk button{display:grid;grid-template-columns:48px 48px minmax(0,1fr);gap:12px;align-items:center;text-align:left;border-radius:14px;height:auto;padding:8px 12px;font-weight:500}.pk svg,.pk .art{width:48px}.pk .cvw{width:48px;border-radius:3px;overflow:hidden}.art img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;display:block}
 .toast{visibility:hidden}.toast.on{transform:translate(-50%,0);visibility:visible}
 .setup{display:grid;gap:24px;background:var(--s1);border:1px solid var(--ln);border-radius:18px;padding:clamp(16px,3vw,28px);margin:16px 0 clamp(28px,4vw,48px)}
 @media(min-width:860px){.setup{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}}
@@ -364,11 +365,12 @@ function disc(cp,spin){
   <rect x="78" y="80" width="44" height="3" rx="1.5" fill="rgba(0,0,0,.35)"/><rect x="84" y="116" width="32" height="2.5" rx="1.2" fill="rgba(0,0,0,.25)"/>
   <circle cx="100" cy="100" r="3.2" fill="#0c0a09"/></g>
   <path d="M100 100 L30 20 A98 98 0 0 1 75 5Z" fill="#fff" fill-opacity=".07"/><path d="M100 100 L170 180 A98 98 0 0 1 125 195Z" fill="#fff" fill-opacity=".05"/>
-  <circle cx="100" cy="100" r="97.5" fill="none" stroke="rgba(0,0,0,.45)"/></svg>`;
+  <circle cx="100" cy="100" r="97.5" fill="none" stroke="${dark(base)?'rgba(255,255,255,.6)':'rgba(0,0,0,.45)'}" stroke-width="${dark(base)?1:1}"/></svg>`;
 }
 /* album art, generated */
+function dark(h){h=String(h||'').replace('#','');if(h.length!==6)return false;const n=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255);return .2126*n[0]+.7152*n[1]+.0722*n[2]<.22}
 function cover(rec){
-  const v=art[rec.id],u=v&&(v.startsWith('http')?v:CAA+v+'/front-500');return `<span class="art" data-art="${esc(rec.id)}">${coverPh(rec)}${u?`<img src="${esc(u)}" alt="" onerror="this.remove()">`:''}</span>`}
+  const v=rec.img||art[rec.id],u=v&&(v.startsWith('http')?v:CAA+v+'/front-500');return `<span class="art${dark(rec.cv[0])?' dk':''}" data-art="${esc(rec.id)}">${coverPh(rec)}${u?`<img src="${esc(u)}" alt="" onerror="this.remove()">`:''}</span>`}
 function coverPh(rec){
   const [a,b,c]=rec.cv,words=rec.t.split(' '),lines=[];let cur='';
   for(const w of words){if((cur+' '+w).trim().length>11&&cur){lines.push(cur);cur=w}else cur=(cur+' '+w).trim()}lines.push(cur);
@@ -421,11 +423,33 @@ function renderDet(){
   else if(det.s==='flip')e.innerHTML=`<div class="listen"><div class="pulse" style="background:var(--ac)"></div><div style="flex:1"><b>Side ${det.a} is done.</b><p class="mut sm">Flip the record to side ${det.b}, then drop the needle.</p></div><button class="pri" id="flip">Flipped it</button></div>`;
   else if(det.s==='done')e.innerHTML=`<div class="listen"><div class="pulse" style="background:var(--ac)"></div><div style="flex:1"><b>That's the whole record.</b><p class="mut sm">Added to your listening history.</p></div></div><div class="row"><button class="pri" id="lsn">Listen</button></div>`;
   else if(np.idle)e.innerHTML=`<div class="listen"><div class="pulse"></div><div style="flex:1"><b>Waiting for music</b><p class="mut sm">Tap Listen when a record is playing. Until then, your default record spins here.</p></div><button class="pri" id="lsn">Listen</button></div>
-    <label>Default record<select id="defSel">${col.map(x=>`<option value="${x.r}:${x.c}" ${x.r===np.r&&x.c===np.c?'selected':''}>${esc(R(x.r).t)} (${esc(R(x.r).cp[x.c].v)})</option>`).join('')}</select></label>
+    <div class="row" style="justify-content:space-between"><span class="sm mut">Default record: <b style="color:var(--ink)">${esc(R(np.r).t)}</b></span><button id="pickRec">Change record</button></div>
     <p class="note">In the prototype, Listen picks a record from your shelf. The app would use the microphone.</p>`;
   else e.innerHTML=`<div class="listen"><div class="pulse"></div><div style="flex:1"><b>${det.s==='matched'?'Matched to your copy':'Detected from your speakers'}</b><p class="mut sm">Showing ${esc(R(np.r).cp[np.c].v)} from your shelf.</p></div><button class="pri" id="lsn">Listen</button></div><p class="note">In the prototype, Listen picks a record from your shelf. The app would use the microphone.</p>`;
 }
-$('detect').addEventListener('change',ev=>{if(ev.target.id!=='defSel')return;const [r,c]=ev.target.value.split(':');defRec=[r,+c];np={idle:true,r,c:+c,t:0,pos:0,play:true};save();renderNP()});
+function pkRow(r,c,note){const rec=R(r),cp=rec.cp[c];return `<button data-pk="${esc(r)}:${c}">${disc(cp)}<span class="cvw">${cover(rec)}</span><span><b>${esc(rec.t)}</b><br><span class="mut sm">${esc(rec.a)} · ${esc(cp.v)}${note?' · '+note:''}</span></span></button>`}
+let itRes=[];
+function renderPick(){const q=($('rq')?.value||'').toLowerCase().trim(),m=r=>(r.t+' '+r.a).toLowerCase().includes(q);
+  const mine=col.filter(x=>m(R(x.r))&&R(x.r).id.slice(0,4)!=='u-it'),others=recs.filter(r=>!col.some(x=>x.r===r.id)&&m(r));
+  $('rr').innerHTML=(mine.length?'<h3>Your collection</h3>'+mine.map(x=>pkRow(x.r,x.c)).join(''):'')+(others.length?'<h3 style="margin-top:8px">More records</h3>'+others.map(r=>pkRow(r.id,0,r.id.slice(0,4)==='u-it'?'from search':'not on your shelf')).join(''):'')||'<p class="mut">No match in your records. Search Apple Music below.</p>';
+  $('rx').innerHTML=itRes.map((a,i)=>`<button data-it="${i}"><span></span><span class="cvw"><img src="${esc(a.img)}" alt="" style="width:48px;display:block"></span><span><b>${esc(a.t)}</b><br><span class="mut sm">${esc(a.a)} · ${a.y||''}</span></span></button>`).join('')}
+function itSearch(q){const cb='nehubPick'+Date.now();const sc=document.createElement('script');
+  window[cb]=d=>{itRes=(d.results||[]).filter(r=>r.collectionName&&r.artworkUrl100).slice(0,8).map(r=>({id:r.collectionId,t:r.collectionName,a:r.artistName,y:(r.releaseDate||'').slice(0,4),img:r.artworkUrl100.replace('100x100bb','600x600bb')}));delete window[cb];sc.remove();
+    if(!itRes.length)$('rx').innerHTML='<p class="mut">No albums found.</p>';else renderPick()};
+  sc.onerror=()=>{sc.remove();$('rx').innerHTML='<p class="mut">Couldn’t reach Apple Music. Check your connection.</p>'};
+  sc.src='https://itunes.apple.com/search?entity=album&limit=10&term='+encodeURIComponent(q)+'&callback='+cb;document.head.appendChild(sc);$('rx').innerHTML='<p class="mut">Searching…</p>'}
+function setDefault(r,c){defRec=[r,c];np={idle:true,r,c,t:0,pos:0,play:true};det={s:'idle'};save();renderNP();shut()}
+$('detect').addEventListener('click',ev=>{if(!ev.target.closest('#pickRec'))return;itRes=[];
+  openP(`<div class="top" style="margin:0"><h2>Choose the record</h2><button data-x>Close</button></div>
+  <form id="pkF" class="row"><input id="rq" type="search" placeholder="Search your records or any album" aria-label="Search albums" style="flex:1 1 220px;width:auto"><button type="submit">Search Apple Music</button></form>
+  <div class="pk" id="rr"></div><div class="pk" id="rx"></div>
+  <p class="note">Albums from Apple Music show as black vinyl until you add the variant.</p>`);renderPick();$('rq').focus()});
+$('panel').addEventListener('input',e=>{if(e.target.id==='rq')renderPick()});
+$('panel').addEventListener('submit',e=>{if(e.target.id!=='pkF')return;e.preventDefault();const q=$('rq').value.trim();if(q)itSearch(q)});
+$('panel').addEventListener('click',e=>{const k=e.target.closest('[data-pk]');if(k){const [r,c]=k.dataset.pk.split(':');setDefault(r,+c);return}
+  const it=e.target.closest('[data-it]');if(it){const a=itRes[+it.dataset.it],id='u-it'+a.id;
+    if(!R(id))recs.push({id,t:a.t,a:a.a,y:+a.y||'',lab:'Not set',cat:'Not set',img:a.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[{v:'Black',fx:'solid',c:['#111111'],l:'#e9e9e9',w:'LP',ed:'Not set'}]});
+    setDefault(id,0)}});
 $('detect').addEventListener('click',ev=>{
   if(ev.target.closest('#lsn')){det={s:'listening'};renderDet();
     setTimeout(()=>{const ids=[...new Set(col.map(x=>x.r))].filter(i=>i!==np.r);const r=ids[Math.floor(Math.random()*ids.length)]||np.r;const t=Math.floor(Math.random()*R(r).tr.length);
@@ -637,7 +661,7 @@ $('su1').onchange=renderSetup;$('su2').onchange=renderSetup;
 
 const sv=store('state');
 if(sv&&sv.col){(sv.recs||[]).forEach(r=>recs.push(r));col=sv.col.filter(x=>R(x.r));posts=sv.posts||posts;plays=sv.plays||[];want=sv.want||[];fol=sv.fol||fol;myName=sv.myName||myName;crates=sv.crates||crates;got=sv.got||[];seen=sv.seen||[];defRec=sv.defRec||null}
-{const d=defRec&&col.find(x=>x.r===defRec[0]&&x.c===defRec[1])||col[0];if(d)np={idle:true,r:d.r,c:d.c,t:0,pos:0,play:true}}
+{const d=defRec&&R(defRec[0])&&{r:defRec[0],c:defRec[1]}||col[0];if(d)np={idle:true,r:d.r,c:d.c,t:0,pos:0,play:true}}
 const gl={solid:'One opaque colour, classic black included.',translucent:'See-through colour. Hold it to a lamp and it glows.',splatter:'Flecks of colour thrown onto the base colour.',marble:'Colours mixed into streaks, so every copy is unique.',swirl:'Colours twisted outward from the centre.',half:'Two colours split down the middle.',picture:'Artwork printed under a clear layer.'};
 const smp={solid:['#141414'],translucent:['#e0413a'],splatter:['#2f6fd6','#ffffff','#f6c431'],marble:['#f4e3cf','#7a4bd1','#2a1840'],swirl:['#111111','#45c2b1'],half:['#f6c431','#1b1b1b'],picture:['#a7c7e7','#f4a6b8','#ffffff']};
 $('gloss').innerHTML=Object.keys(gl).map(k=>`<div>${disc({v:fxName[k],fx:k,c:smp[k],l:'#f6eee6'})}<h3 style="margin-top:8px">${fxName[k]}</h3><p class="mut sm">${gl[k]}</p></div>`).join('');
