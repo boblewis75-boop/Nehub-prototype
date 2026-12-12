@@ -7,3 +7,5 @@ A tiny Cloudflare Worker that keeps a Discogs token secret and returns the vinyl
 During setup Cloudflare asks for `DISCOGS_TOKEN`: paste a Discogs personal access token (Discogs › Settings › Developers › Generate new token).
 
 `GET /variants?artist=...&title=...` returns `{ master, versions: [{ id, title, format, label, catno, country, year, thumb }] }`.
+
+`GET /health` reports whether the token is set and whether Discogs accepts it (it never shows the token). `GET /master?artist=...&title=...` returns just the Discogs master id, so the app can read versions straight from Discogs.
