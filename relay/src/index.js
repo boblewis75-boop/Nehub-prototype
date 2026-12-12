@@ -1,7 +1,5 @@
 // NEHub Discogs relay — a Cloudflare Worker.
-// It keeps your Discogs token secret and returns the vinyl versions of an album.
-// Setup: paste this whole file into a new Worker, then add a secret named DISCOGS_TOKEN
-// (Worker > Settings > Variables and Secrets > Add > Type: Secret).
+// It keeps your Discogs token secret (the DISCOGS_TOKEN secret) and returns the vinyl versions of an album.
 // The app calls:  GET https://<your-worker>.workers.dev/variants?artist=...&title=...
 
 const CORS = {
