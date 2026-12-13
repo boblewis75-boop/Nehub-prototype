@@ -34,8 +34,8 @@ main.wrap{padding-top:clamp(32px,4vw,56px);padding-bottom:clamp(32px,4vw,56px)}
 .view{display:none}.view.on{display:block}
 .mut{color:var(--mut)}.sm{font-size:14px}
 .note{font-size:13px;color:var(--mut)}
-.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--ln);border-radius:999px;padding:3px 10px;font-size:14px;color:var(--mut)}
-.pill i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(246,238,230,.28);background:var(--s2);border-radius:999px;padding:4px 12px;font-size:14px;color:var(--ink)}
+.pill i{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none;box-shadow:0 0 0 1.5px rgba(246,238,230,.7)}
 .spin{transform-origin:100px 100px;animation:rot 1.8s linear infinite}
 .paused .spin{animation-play-state:paused}
 @keyframes rot{to{transform:rotate(360deg)}}
