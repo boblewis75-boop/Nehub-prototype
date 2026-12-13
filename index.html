@@ -193,6 +193,10 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
 .gate .box{max-width:420px;margin:6vh auto 0;display:grid;gap:16px}
 .gate form{display:grid;gap:12px}
 .gate .err{color:#ff8a70;min-height:1.2em}
+.gbtn{display:flex;gap:10px;align-items:center;justify-content:center;background:#fff;color:#1f1f1f;font-weight:600;border:0}
+.or{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:14px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--ln)}
+.lnk{background:none;border:0;padding:0;min-height:32px;color:var(--mut);text-decoration:underline}
+.gfoot{display:grid;gap:8px;margin-top:18px;padding-top:18px;border-top:1px solid var(--ln);text-align:center}.gfoot button{width:100%}
 .acct{width:44px;padding:0;display:grid;place-items:center;font-weight:800}
 .buy{display:grid;gap:8px}.buy a{display:block;text-decoration:none;color:var(--ink);background:var(--s2);border-radius:12px;padding:12px 14px}
 .buy a b{display:block}.buy a span{font-size:14px;color:var(--mut)}
@@ -317,17 +321,20 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
 
 <div class="gate" id="gate"><div class="box">
   <div class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#0c0a09" stroke="#ff5a36" stroke-width="2"/><circle cx="14" cy="14" r="5" fill="#ff5a36"/><circle cx="14" cy="14" r="1.4" fill="#14100e"/></svg>NEHub</div>
-  <h2 id="gTitle">Create your account</h2>
-  <p class="mut">Your shelf, wantlist and thoughts are saved to your account, so they're there on every device you sign in on.</p>
+  <h2 id="gTitle">Sign in</h2>
+  <p class="mut" id="gSub">Welcome back. Your shelf, wantlist and thoughts are saved to your account.</p>
+  <button id="gGoogle" class="gbtn" type="button"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span id="gGoogleT">Continue with Google</span></button>
+  <p class="or"><span>or use your email</span></p>
   <form id="gForm" autocomplete="on">
-    <label id="gNameL">Your name<input id="gName" autocomplete="nickname" maxlength="40" placeholder="What friends call you"></label>
+    <label id="gNameL" style="display:none">Your name<input id="gName" autocomplete="nickname" maxlength="40" placeholder="What friends call you"></label>
     <label>Email<input id="gEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="off" required></label>
-    <label>Password<input id="gPw" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters"></label>
+    <label>Password<input id="gPw" type="password" autocomplete="current-password" minlength="6" required></label>
     <p class="err sm" id="gErr" role="alert"></p>
-    <button class="pri" id="gGo">Create account</button>
+    <button class="pri" id="gGo">Sign in</button>
   </form>
-  <p class="sm" id="gGuestW" hidden><button id="gGuest" style="min-height:36px">Use NEHub on this device for now</button> <span class="mut">Your records save on this device until accounts are back.</span></p>
-  <p class="sm"><span id="gAlt">Already have an account?</span> <button id="gSwap" style="min-height:36px">Sign in</button></p>
+  <p class="sm" id="gForgotW"><button id="gForgot" type="button" class="lnk">Forgot your password?</button></p>
+  <p class="sm" id="gGuestW" hidden><button id="gGuest" type="button" style="min-height:36px">Use NEHub on this device for now</button> <span class="mut">Your records save on this phone until accounts are switched on.</span></p>
+  <div class="gfoot"><span class="mut sm" id="gAlt">New to NEHub?</span><button id="gSwap" type="button">Create an account</button></div>
 </div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="ov" id="ov" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
@@ -913,9 +920,11 @@ function renderSetup(){const a=$('su1').value,b=$('su2').value,ch=['Turntable'],
   $('tips').innerHTML=tips.map(t=>`<li>${t}</li>`).join('')}
 $('su1').onchange=renderSetup;$('su2').onchange=renderSetup;
 
-/* accounts: each person signs in, and their data is saved to their account through the NEHub relay */
-const API=DG_RELAY.replace(/\/$/,'');
-let AUTH=store('auth'),syncT=null,syncing=false;
+/* accounts: sign in with Google or email through Firebase; each person's data is saved to their account (Firestore users/{uid}) */
+// Paste the Firebase web config here (it's meant to be public; the database rules keep each person's data private).
+const FIREBASE={};
+const FB_SDK='https://www.gstatic.com/firebasejs/13.5.0/';
+let AUTH=store('auth'),syncT=null,syncing=false,fb=null,fbUser=null;
 const POSTS0=JSON.stringify(posts.filter(p=>p.u!=='you'));
 function applyState(sv,name){
   for(let i=recs.length-1;i>=0;i--)if(recs[i].id[0]==='u')recs.splice(i,1);
@@ -925,60 +934,82 @@ function applyState(sv,name){
     posts=mine.filter(p=>p.u==='you').concat(others.map(p=>mine.find(m=>m.u===p.u&&m.t===p.t)||p));
     plays=sv.plays||[];want=sv.want||[];wantA=sv.wantA||[];fol=sv.fol||[];myName=sv.myName||myName;crates=sv.crates||[];got=sv.got||[];seen=sv.seen||[];defRec=sv.defRec||null}
   const d=defRec&&R(defRec[0])&&{r:defRec[0],c:defRec[1]}||col[0]||{r:'ts',c:0};np={idle:true,r:d.r,c:d.c,t:0,pos:0,play:true};det={s:'idle'}}
-async function api(path,opt={}){const h={'Content-Type':'application/json'};if(AUTH)h.Authorization='Bearer '+AUTH.token;
-  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),15000);
-  try{const r=await fetch(API+path,{...opt,headers:h,signal:ctl.signal});let j={};try{j=await r.json()}catch(e){}
-    if(!r.ok){const e=new Error(j.error||('Server error '+r.status));e.status=r.status;throw e}return j}
-  catch(e){if(e.name==='AbortError'){const x=new Error('The server took too long. Try again.');x.status=0;throw x}if(!e.status&&e.status!==0){e.status=0;if(!/Server|account|password|email/i.test(e.message))e.message='Couldn’t reach the NEHub server. Check your connection.'}throw e}
-  finally{clearTimeout(tm)}}
-function sync(){if(!AUTH)return;clearTimeout(syncT);syncT=setTimeout(pushNow,1200)}
-async function pushNow(){if(!AUTH)return;if(syncing){sync();return}syncing=true;
-  try{await api('/me/data',{method:'PUT',body:JSON.stringify({data:store(SK)||snap()})});store('dirty-'+AUTH.user.id,0)}
-  catch(e){store('dirty-'+AUTH.user.id,1);if(e.status===401)signedOut('Please sign in again.')}
+const fbOn=()=>!!(FIREBASE&&FIREBASE.apiKey);
+async function fbLoad(){if(fb)return fb;
+  const [A,U,F]=await Promise.all(['firebase-app.js','firebase-auth.js','firebase-firestore.js'].map(f=>import(FB_SDK+f)));
+  const app=A.initializeApp(FIREBASE);fb={U,F,auth:U.getAuth(app),db:F.getFirestore(app)};return fb}
+const userDoc=uid=>fb.F.doc(fb.db,'users',uid);
+function fbErr(e){const c=(e&&e.code)||'';return ({'auth/invalid-credential':'That email and password don’t match an account.','auth/wrong-password':'That email and password don’t match an account.','auth/user-not-found':'There’s no account with that email. Tap Create an account below.','auth/invalid-email':'Enter a valid email address.','auth/email-already-in-use':'There’s already an account with that email. Sign in instead.','auth/weak-password':'Use a password of at least 6 characters.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'Couldn’t reach the sign-in service. Check your connection.','auth/popup-closed-by-user':'Google sign-in was closed before it finished.','auth/cancelled-popup-request':'','auth/unauthorized-domain':'This site isn’t on the Firebase authorized domains list yet.','auth/operation-not-allowed':'This sign-in method isn’t switched on in Firebase yet.','permission-denied':'The database refused to save. Check the Firestore rules.'})[c]??((e&&e.message)||'Something went wrong. Try again.')}
+function sync(){if(!AUTH||!fbUser)return;clearTimeout(syncT);syncT=setTimeout(pushNow,1200)}
+async function pushNow(){if(!AUTH||!fbUser)return;if(syncing){sync();return}syncing=true;const id=AUTH.user.id;
+  try{const d=store(SK)||snap();await fb.F.setDoc(userDoc(id),{data:JSON.stringify(d),at:d.at||Date.now(),name:myName,email:AUTH.user.email||''});store('dirty-'+id,0)}
+  catch(e){store('dirty-'+id,1)}
   finally{syncing=false}}
 window.addEventListener('online',()=>{if(AUTH&&store('dirty-'+AUTH.user.id))pushNow()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&syncT){clearTimeout(syncT);syncT=null;pushNow()}});
-function renderAcct(){$('acct').textContent=AUTH?((myName&&myName!=='you'?myName:AUTH.user.name||AUTH.user.email)[0]||'?').toUpperCase():'?'}
+function renderAcct(){$('acct').textContent=AUTH?((myName&&myName!=='you'?myName:AUTH.user.name||AUTH.user.email||'?')[0]||'?').toUpperCase():'?'}
 function renderAll(){renderAcct();route();renderNP();renderCol();renderFeed();fillRec();renderShop();renderFriends();renderBell();renderSetup()}
-async function startSession(a){AUTH=a;store('auth',a);SK='state-'+a.user.id;
-  const local=store(SK);applyState(local,a.user.name);renderAll();
-  try{const me=await api('/me');AUTH.user=me.user;store('auth',AUTH);
-    const dirty=store('dirty-'+a.user.id);
-    if(me.data&&!(dirty&&local&&(local.at||0)>(me.data.at||0))){store(SK,me.data);applyState(me.data,me.user.name);renderAll()}
-    else if(local&&(dirty||!me.data))pushNow()}
-  catch(e){if(e.status===401)signedOut('Please sign in again.');else if(local)toast('Offline: showing the copy saved on this device')}}
+async function startSession(u,isNew){if(fbUser&&fbUser.uid===u.uid)return;fbUser=u;newAcct=false;
+  const nm=u.displayName||($('gName').value.trim())||(u.email||'').split('@')[0]||'you';
+  AUTH={user:{id:u.uid,email:u.email||'',name:nm}};store('auth',AUTH);SK='state-'+u.uid;hideGate();
+  const local=store(SK);applyState(local,nm);renderAll();
+  try{const snapD=await fb.F.getDoc(userDoc(u.uid));let remote=null;
+    if(snapD.exists()){try{remote=JSON.parse(snapD.data().data)}catch(e){}}
+    const dirty=store('dirty-'+u.uid);
+    if(remote&&!(dirty&&local&&(local.at||0)>(remote.at||0))){store(SK,remote);applyState(remote,nm);renderAll()}
+    else{if(!local)store(SK,snap());pushNow()}
+    if(isNew)toast('Welcome to NEHub! Your shelf is ready for its first record.')}
+  catch(e){toast(local?'Offline: showing the copy saved on this phone':fbErr(e))}}
 function signedOut(msg){if(AUTH)try{localStorage.removeItem('nehub2-'+SK)}catch(e){}
-  AUTH=null;try{localStorage.removeItem('nehub2-auth')}catch(e){}SK='state-guest';applyState(null);renderAll();showGate(false,msg)}
-let gUp=true;
-function showGate(up,msg){gUp=up;$('gTitle').textContent=up?'Create your account':'Sign in to NEHub';$('gNameL').style.display=up?'':'none';
-  $('gGo').textContent=up?'Create account':'Sign in';$('gAlt').textContent=up?'Already have an account?':'New to NEHub?';$('gSwap').textContent=up?'Sign in':'Create an account';
-  $('gPw').autocomplete=up?'new-password':'current-password';$('gErr').textContent=msg||'';$('gate').classList.add('on');document.body.style.overflow='hidden'}
+  AUTH=null;fbUser=null;try{localStorage.removeItem('nehub2-auth')}catch(e){}SK='state-guest';applyState(null);renderAll();showGate(false,msg)}
+let gUp=false,newAcct=false;
+function showGate(up,msg){gUp=up;$('gTitle').textContent=up?'Create your account':'Sign in';
+  $('gSub').textContent=up?'Your shelf starts empty. Everything you add is saved to your account, on every device you sign in on.':'Welcome back. Your shelf, wantlist and thoughts are saved to your account.';
+  $('gNameL').style.display=up?'':'none';$('gForgotW').hidden=up;$('gGoogleT').textContent=up?'Sign up with Google':'Continue with Google';
+  $('gGo').textContent=up?'Create account':'Sign in';$('gAlt').textContent=up?'Already have an account?':'New to NEHub?';$('gSwap').textContent=up?'Sign in instead':'Create an account';
+  $('gPw').autocomplete=up?'new-password':'current-password';$('gPw').placeholder=up?'At least 6 characters':'';
+  $('gErr').textContent=msg||(fbOn()?'':'Accounts aren’t switched on yet, so signing in won’t work today.');$('gGuestW').hidden=fbOn();
+  $('gate').classList.add('on');document.body.style.overflow='hidden'}
 function hideGate(){$('gate').classList.remove('on');document.body.style.overflow=''}
 $('gSwap').onclick=()=>showGate(!gUp);
-$('gGuest').onclick=()=>{SK='state-guest';applyState(store(SK));renderAll();hideGate();toast('Saving on this device only. Sign in from the account button once accounts are working.')};
-$('gForm').onsubmit=async e=>{e.preventDefault();const b=$('gGo');if(b.disabled)return;
-  const email=$('gEmail').value.trim(),password=$('gPw').value,name=$('gName').value.trim();
-  if(password.length<8){$('gErr').textContent='Use a password of at least 8 characters.';return}
-  b.disabled=true;const was=b.textContent;b.textContent=gUp?'Creating…':'Signing in…';$('gErr').textContent='';
-  try{const j=await api(gUp?'/auth/signup':'/auth/login',{method:'POST',body:JSON.stringify({email,password,name})});
-    $('gPw').value='';hideGate();await startSession(j);if(gUp){store(SK,snap());pushNow();toast('Welcome to NEHub! Your shelf is ready for its first record.')}else toast('Signed in')}
-  catch(err){$('gErr').textContent=err.message;if(!err.status||err.status>=500||err.status===404)$('gGuestW').hidden=false}
-  finally{b.disabled=false;b.textContent=was}};
+$('gGuest').onclick=()=>{SK='state-guest';applyState(store(SK));renderAll();hideGate();toast('Saving on this phone only for now.')};
+async function gateBusy(btn,label,fn){if(btn.disabled)return;btn.disabled=true;const was=btn.innerHTML;btn.textContent=label;$('gErr').textContent='';
+  try{if(!fbOn())throw {message:'Accounts aren’t switched on yet, so signing in won’t work today.'};await fbLoad();await fn()}
+  catch(e){const m=fbErr(e);if(m)$('gErr').textContent=m;if(!fbOn()||e.code==='auth/network-request-failed')$('gGuestW').hidden=false}
+  finally{btn.disabled=false;btn.innerHTML=was}}
+$('gForm').onsubmit=e=>{e.preventDefault();const email=$('gEmail').value.trim(),pw=$('gPw').value,name=$('gName').value.trim();
+  gateBusy($('gGo'),gUp?'Creating…':'Signing in…',async()=>{
+    if(gUp){const c=await fb.U.createUserWithEmailAndPassword(fb.auth,email,pw);if(name)try{await fb.U.updateProfile(c.user,{displayName:name})}catch(x){}
+      $('gPw').value='';newAcct=true;if(!fbUser)await startSession(c.user,true)}
+    else{const c=await fb.U.signInWithEmailAndPassword(fb.auth,email,pw);$('gPw').value='';if(!fbUser)await startSession(c.user)}})};
+$('gGoogle').onclick=()=>gateBusy($('gGoogle'),'Opening Google…',async()=>{const pr=new fb.U.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});
+  try{const c=await fb.U.signInWithPopup(fb.auth,pr);if(!fbUser)await startSession(c.user)}
+  catch(e){if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment'){await fb.U.signInWithRedirect(fb.auth,pr);return}throw e}});
+$('gForgot').onclick=()=>{const email=$('gEmail').value.trim();if(!email){$('gErr').textContent='Type your email above, then tap Forgot your password again.';return}
+  gateBusy($('gGo'),'Sending…',async()=>{await fb.U.sendPasswordResetEmail(fb.auth,email);$('gErr').textContent='Check your email for a link to set a new password.'})};
+function fbBoot(){
+  if(!fbOn()){if(AUTH)AUTH=null;showGate(false);return}
+  if(!AUTH)showGate(false);
+  fbLoad().then(()=>{fb.U.getRedirectResult(fb.auth).catch(e=>{const m=fbErr(e);if(m)showGate(false,m)});
+    let first=true;fb.U.onAuthStateChanged(fb.auth,u=>{const was=first;first=false;
+      if(u){if(!fbUser||fbUser.uid!==u.uid)startSession(u,newAcct)}
+      else if(AUTH)signedOut('Please sign in again.');else if(was)showGate(false)})})
+  .catch(()=>{if(!AUTH){showGate(false,'Couldn’t load sign-in. Check your connection and reload.');$('gGuestW').hidden=false}})}
 $('acct').onclick=()=>{if(!AUTH){showGate(false);return}
   openP(`<div class="top" style="margin:0"><h2>Your account</h2><button data-x>Close</button></div>
   <p><b>${esc(myName!=='you'?myName:AUTH.user.name)}</b><br><span class="mut">${esc(AUTH.user.email)}</span></p>
   <p class="mut sm">Your shelf, crates, wantlist, plays and thoughts save to this account automatically, so they show up on any device you sign in on.</p>
   <div class="row"><button id="acctSync">Save now</button><button id="acctOut">Sign out</button></div>`)};
 $('panel').addEventListener('click',async e=>{if(e.target.id==='acctSync'){await pushNow();toast(AUTH&&!store('dirty-'+AUTH.user.id)?'Saved to your account':'Couldn’t save yet. It will retry when you’re online.')}
-  if(e.target.id==='acctOut'){shut();const t=AUTH;if(syncT){clearTimeout(syncT);await pushNow()}try{if(t)await api('/auth/logout',{method:'POST',body:'{}'})}catch(x){}signedOut('Signed out. Sign in to see your shelf.')}});
-if(AUTH&&AUTH.user){SK='state-'+AUTH.user.id;applyState(store(SK),AUTH.user.name)}else applyState(null);
+  if(e.target.id==='acctOut'){shut();if(syncT){clearTimeout(syncT);await pushNow()}try{if(fb)await fb.U.signOut(fb.auth)}catch(x){}signedOut('Signed out.')}});
+if(AUTH&&AUTH.user&&fbOn()){SK='state-'+AUTH.user.id;applyState(store(SK),AUTH.user.name)}else{AUTH=null;applyState(null)}
 const gl={solid:'One opaque colour, classic black included.',translucent:'See-through colour. Hold it to a lamp and it glows.',splatter:'Flecks of colour thrown onto the base colour.',marble:'Colours mixed into streaks, so every copy is unique.',swirl:'Colours twisted outward from the centre.',half:'Two colours split down the middle.',picture:'Artwork printed under a clear layer.',smoke:'Clear vinyl with dark smoky wisps inside.',cloudy:'Soft clouds of a second colour.',galaxy:'Deep base with nebula colours and tiny specks.',cic:'One colour pressed inside another, like a yolk.',tri:'Three colours in equal slices.',pinwheel:'Alternating colour slices.',rainbow:'Many colours blended round the disc.',glow:'Glows after you charge it with light.'};
 const smp={solid:['#141414'],translucent:['#e0413a'],splatter:['#2f6fd6','#ffffff','#f6c431'],marble:['#f4e3cf','#7a4bd1','#2a1840'],swirl:['#111111','#45c2b1'],half:['#f6c431','#1b1b1b'],picture:['#a7c7e7','#f4a6b8','#ffffff'],smoke:['#e8e8e8','#1c1a1a'],cloudy:['#a7cbea','#ffffff'],galaxy:['#0d0b1a','#7a3fb5','#2f9ed6'],cic:['#e8e8e8','#2f5fd0'],tri:['#c8262c','#f2f2f2','#2f5fd0'],pinwheel:['#f4d23c','#111111'],rainbow:['#e8433a','#f08a24','#f4d23c','#2f9e5a','#2f5fd0','#8f5bd6'],glow:['#d8f5b0']};
 $('gloss').innerHTML=Object.keys(gl).map(k=>`<div>${disc({v:fxName[k],fx:k,c:smp[k],l:'#f6eee6',clear:k==='cic'})}<h3 style="margin-top:8px">${fxName[k]}</h3><p class="mut sm">${gl[k]}</p></div>`).join('');
 $('grade').innerHTML=[['Mint (M)',100,'Sealed or never played'],['Near Mint (NM)',90,'Nearly perfect'],['VG+',75,'Light marks, still sounds great'],['VG',55,'Some surface noise in quiet parts'],['Good (G)',35,'Plays through, with noise'],['Poor (P)',15,'Damaged; for the sleeve only']].map(([n,w,d])=>`<div><b>${n}</b><span><i style="width:${w}%"></i><span class="mut sm">${d}</span></span></div>`).join('');
 $('heroDisc').innerHTML=disc(R('ts').cp[0],true);
 pruneSearch(defRec&&defRec[0]);recs.forEach(r=>{if(r.id[0]==='u')r.cp.forEach(c=>c.v=tc(c.v))});recs.forEach(findArt);checkBadges(true);route();renderNP();renderCol();renderFeed();fillRec();renderShop();renderFriends();renderBell();renderSetup();renderAcct();
-if(AUTH&&AUTH.user)startSession(AUTH);else showGate(true);
+fbBoot();
 }
 </script>
 </body>
