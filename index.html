@@ -30,7 +30,7 @@ header .wrap{display:flex;align-items:center;gap:16px;min-height:64px;flex-wrap:
 nav{display:flex;gap:4px;overflow-x:auto}
 nav a{flex:none;color:var(--mut);text-decoration:none;padding:10px 14px;border-radius:999px;font-weight:600}
 nav a[aria-current]{background:var(--ink);color:var(--bg)}
-main{padding:clamp(20px,3vw,40px) 0 64px}
+main{padding:clamp(32px,4vw,56px) 0 64px}
 .view{display:none}.view.on{display:block}
 .mut{color:var(--mut)}.sm{font-size:14px}
 .note{font-size:13px;color:var(--mut)}
@@ -457,7 +457,7 @@ const views=['now','collection','friends','feed','shop','start'];
 function route(){const v=views.includes(location.hash.slice(1))?location.hash.slice(1):'now';
   for(const x of views)$('v-'+x).classList.toggle('on',x===v);
   for(const a of $('nav').children)a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v);}
-addEventListener('hashchange',route);
+addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
 
 /* now playing */
 let np={idle:true,r:'ts',c:0,t:0,pos:0,play:true},det={s:'idle'},defRec=null;
