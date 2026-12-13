@@ -716,7 +716,7 @@ $('npThought').onclick=()=>{$('cRec').value=np.r+':'+np.c;location.hash='feed';$
 
 /* collection */
 let filt='All';
-const fxs=['All','Needs a clean','Coloured','Black','Splatter','Translucent','Marble','Split colour','Swirl','Picture disc'];
+const fxs=['All','Coloured','Black','Splatter','Translucent','Marble','Split colour','Swirl','Picture disc'];
 function match(x){const cp=R(x.r).cp[x.c];
   if(filt==='All')return true;if(filt==='Needs a clean')return !x.cl||Date.now()-x.cl>2592e6;if(filt==='Black')return cp.fx==='solid'&&cp.c[0]<'#33';if(filt==='Coloured')return !(cp.fx==='solid'&&cp.c[0]<'#33');return fxName[cp.fx]===filt}
 function renderCol(){
