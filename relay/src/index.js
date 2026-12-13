@@ -4,6 +4,10 @@
 //   GET /health                          -> is the token set, and does Discogs accept it (never shows the token)
 //   GET /master?artist=...&title=...     -> { master } : just the Discogs master id (1 Discogs call)
 //   GET /variants?artist=...&title=...   -> { master, versions: [...] }  (add &master=ID to skip the search)
+//   GET /dg/<discogs path>?...           -> Discogs' own answer, sent with the shared token. Only read-only paths:
+//        /masters/ID, /masters/ID/versions, /releases/ID, /database/search
+// Answers are kept in Cloudflare's edge cache (shared by everyone using the app), so repeat lookups
+// don't count against Discogs' 60 requests a minute.
 // Discogs limits requests per IP, and Cloudflare Workers share IPs, so this relay retries politely on 429
 // and remembers answers in memory for a while.
 
@@ -34,6 +38,7 @@ export default {
       }
       return json(out);
     }
+    if (url.pathname.startsWith('/dg/')) return passThrough(url, token, req);
     if (url.pathname !== '/variants' && url.pathname !== '/master') return json({ error: 'not found' }, 404);
     if (!token) return json({ error: 'DISCOGS_TOKEN secret is not set', versions: [] }, 500);
 
@@ -73,6 +78,44 @@ export default {
     }
   },
 };
+
+// Read-only Discogs paths the app may ask for, and how long (seconds) to keep each answer.
+const ALLOWED = [
+  [/^\/masters\/\d+\/versions$/, 24 * 3600],
+  [/^\/masters\/\d+$/, 7 * 24 * 3600],
+  [/^\/releases\/\d+$/, 7 * 24 * 3600],
+  [/^\/database\/search$/, 24 * 3600],
+];
+const PARAMS = new Set(['type', 'artist', 'release_title', 'title', 'q', 'format', 'per_page', 'page', 'barcode', 'catno', 'label', 'year', 'sort', 'sort_order']);
+
+async function passThrough(url, token, req) {
+  const path = url.pathname.slice(3);
+  const rule = ALLOWED.find(([re]) => re.test(path));
+  if (!rule) return json({ error: 'path not allowed' }, 404);
+  if (!token) return json({ error: 'DISCOGS_TOKEN secret is not set' }, 503);
+  const q = new URLSearchParams();
+  for (const [k, v] of [...url.searchParams].sort()) if (PARAMS.has(k)) q.set(k, v.slice(0, 160));
+  const qs = q.toString();
+  const target = path + (qs ? '?' + qs : '');
+  const cacheKey = new Request('https://nehub-cache.local/dg' + target);
+  const cache = caches.default;
+  const hit = await cache.match(cacheKey);
+  if (hit) { const r = new Response(hit.body, hit); r.headers.set('X-NEHub-Cache', 'hit'); return r; }
+  const memo = MEMO.get('dg|' + target);
+  if (memo && Date.now() - memo.at < MEMO_MS) return json(memo.body, 200, rule[1]);
+  let body;
+  try { body = await discogs(target, token); }
+  catch (e) {
+    const status = Number(String(e.message).replace(/\D/g, '')) || 502;
+    return json({ error: String(e.message || e) }, status === 404 ? 404 : status === 429 ? 429 : 502);
+  }
+  if (MEMO.size > 500) MEMO.clear();
+  MEMO.set('dg|' + target, { at: Date.now(), body });
+  const res = json(body, 200, rule[1]);
+  res.headers.set('X-NEHub-Cache', 'miss');
+  try { await cache.put(cacheKey, res.clone()); } catch (e) {}
+  return res;
+}
 
 function headers(token) {
   return { Authorization: 'Discogs token=' + token, 'User-Agent': 'NEHubPrototype/0.3 +https://github.com/boblewis75-boop/Nehub-prototype' };

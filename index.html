@@ -562,7 +562,7 @@ function openVariants(a){vAlb=a;vList=[];
   // Lookup log, shown under "Lookup details" so one screenshot shows what each service answered.
   const dbg=[],t0=Date.now(),short=u=>u.replace(/token=[^&]*/,'token=…').replace('https://','').replace(/fmt=json&?/,'').slice(0,90);
   const tf=u=>{const args=Array.isArray(u)?u:[u];u=args[0];return fetch(...args).then(r=>{dbg.push(((Date.now()-t0)/1000).toFixed(1)+'s '+r.status+' '+short(u));return r},e=>{dbg.push(((Date.now()-t0)/1000).toFixed(1)+'s ERROR '+(e.message||e)+' '+short(u));throw e})};
-  const dbgHtml=()=>`<details class="sm" style="margin-top:6px"><summary class="mut">Lookup details</summary><pre style="white-space:pre-wrap;font-size:11px;line-height:1.4;margin:6px 0 0">${esc(dbg.join('\n'))}</pre></details>`;
+  const dbgHtml=()=>`<details class="sm" style="margin-top:6px"><summary class="mut">Lookup details</summary><pre style="white-space:pre-wrap;font-size:11px;line-height:1.4;margin:6px 0 0">${esc(dbg.join('\n'))}</pre>${tok?'<p class="mut sm">Using your own Discogs token. <button onclick="nehubTok(0)">Use the shared connection</button></p>':'<p class="mut sm">Optional: use your own Discogs token instead of the shared one.</p><div class="row" style="gap:8px;flex-wrap:wrap"><input id="dgTokIn" type="password" autocomplete="off" placeholder="Discogs token" style="flex:1;min-width:160px"><button onclick="nehubTok(1)">Save on this device</button></div>'}</details>`;
   const mb=(path,tries=2)=>new Promise(res=>setTimeout(res,Math.max(0,last+1100-Date.now()))).then(()=>{last=Date.now();return tf(MB+path+(path.includes('?')?'&':'?')+'fmt=json')})
     .then(r=>{if(r.status===503&&tries>1)return mb(path,tries-1).then(d=>({json:()=>d}));if(!r.ok)throw new Error(r.status);return r}).then(r=>r.json()).then(d=>{mbOk++;return d})
     .catch(e=>{if(tries>1){last=Date.now()+1500;return mb(path,tries-1)}mbFail++;return {}});let mbFail=0,mbOk=0;
@@ -589,28 +589,31 @@ function openVariants(a){vAlb=a;vList=[];
     .sort((x,y)=>(y.cp.v!=='Colour not listed')-(x.cp.v!=='Colour not listed'))};
   // Discogs needs a token for pressing lists. With a token saved on this device, ask Discogs directly (this device's own limit).
   const tok=dgTok(),tq=tok?'&token='+encodeURIComponent(tok):'';
-  const dgDirect=id=>getJ('https://api.discogs.com/masters/'+id+'/versions?format=Vinyl&per_page=100'+tq).then(v=>(v.versions||[]).map(x=>({id:x.id,title:x.title,format:x.format,label:x.label,catno:x.catno,country:x.country,year:x.released})));
-  const tokForm=()=>tok?'':`<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><input id="dgTokIn" type="password" autocomplete="off" placeholder="Discogs token" style="flex:1;min-width:160px"><button id="dgTokSave">Save on this device</button></div><p class="mut sm">Your token stays in this browser only. Get one at Discogs › Settings › Developers.</p>`;
-  const dgLine=()=>{const el=el0();if(!el||dgRows.length)return;el.insertAdjacentHTML('beforeend','<p class="mut sm">Discogs: '+esc(dgNote)+'</p>'+(master&&!tok?tokForm():''));
-    const b=$('dgTokSave');if(b)b.onclick=()=>{const v=($('dgTokIn').value||'').trim();if(!v)return;localStorage.setItem('nehub2-dgtoken',v);toast('Discogs token saved on this device');openVariants(a)}};
+  // Discogs calls: through the NEHub relay, which adds the shared NEHub token and caches answers for everyone.
+  // A personal token saved on this device (optional, under Lookup details) goes straight to Discogs instead.
+  const dg=(path,ms=12000)=>tok?getJ('https://api.discogs.com'+path+(path.includes('?')?'&':'?')+'token='+encodeURIComponent(tok),ms)
+      .catch(e=>{if(e.message==='401')try{localStorage.removeItem('nehub2-dgtoken')}catch(x){};if(!DG_RELAY)throw e;return getJ(RL+'/dg'+path,ms)})
+    :DG_RELAY?getJ(RL+'/dg'+path,ms):Promise.reject(new Error('no relay'));
+  const dgDirect=id=>dg('/masters/'+id+'/versions?format=Vinyl&per_page=100').then(v=>(v.versions||[]).map(x=>({id:x.id,title:x.title,format:x.format,label:x.label,catno:x.catno,country:x.country,year:x.released})));
+  const dgLine=()=>{const el=el0();if(!el||dgRows.length)return;el.insertAdjacentHTML('beforeend','<p class="mut sm">Discogs: '+esc(dgNote)+'</p>')};
+  window.nehubTok=save=>{if(save){const v=(($('dgTokIn')||{}).value||'').trim();if(!v)return;localStorage.setItem('nehub2-dgtoken',v);toast('Your Discogs token is saved on this device')}else{localStorage.removeItem('nehub2-dgtoken');toast('Using the shared NEHub connection')}openVariants(a)};
   const fail=()=>{const el=el0();if(el)el.innerHTML='<p class="mut">Couldn’t reach MusicBrainz just now. Try again in a moment, or set the look yourself below.</p>'+`<p class="sm"><a href="https://www.discogs.com/search/?type=release&format_exact=Vinyl&q=${encodeURIComponent(a.a+' '+clean)}" target="_blank" rel="noopener">See its vinyl variants on Discogs</a></p>`;dgLine();if(el)el.insertAdjacentHTML('beforeend',dbgHtml())};
   // Pressings without a colour in the list: read each release's details (about one a second, under Discogs' 60 a minute), remembered on this device.
   // Pressings without a colour in the list: read each release's details, 5 at a time from the top of the list
   // (Discogs allows 60 a minute, so a list of up to 40 fits in one go), and remember them on this device.
-  const enrich=async()=>{if(!tok)return;const me=vAlb;const todo=vList.filter(v=>v.dgid&&v.cp.v==='Colour not listed'&&!v._busy).slice(0,40);todo.forEach(v=>v._busy=1);let pause=0;
+  const enrich=async()=>{if(!tok&&!DG_RELAY)return;const me=vAlb;const todo=vList.filter(v=>v.dgid&&v.cp.v==='Colour not listed'&&!v._busy).slice(0,40);todo.forEach(v=>v._busy=1);let pause=0;
     const one=async v=>{const ck='nehub2-dgrel-'+v.dgid;let info=null;try{info=JSON.parse(localStorage.getItem(ck)||'null')}catch(e){}
       if(!info){for(let k=0;k<2&&!info;k++){if(pause>Date.now())await new Promise(r=>setTimeout(r,pause-Date.now()));if(vAlb!==me||!el0())return;
-        try{const r=await getJ('https://api.discogs.com/releases/'+v.dgid+'?token='+encodeURIComponent(tok),8000);
+        try{const r=await dg('/releases/'+v.dgid,9000);
           info={t:(r.formats||[]).filter(f=>/vinyl/i.test(f.name||'')).map(f=>f.text||'').filter(Boolean).join(', '),n:(r.notes||'').slice(0,800)};try{localStorage.setItem(ck,JSON.stringify(info))}catch(e){}}
         catch(e){if(e.message==='429')pause=Date.now()+10000;else return}}}
       if(!info||vAlb!==me)return;const col=dgRelColour(info);if(!col)return;const look=parseLook(col);v.cp={...v.cp,v:tc(col),fx:look.fx,c:look.c,clear:look.clear};
       const b=document.querySelector('#vlist [data-v="'+vList.indexOf(v)+'"]');if(b)b.innerHTML=vRow(v)};
     let n=0;const worker=async()=>{while(n<todo.length){const v=todo[n++];if(vAlb!==me||!el0())return;await one(v)}};
-    await Promise.all([worker(),worker(),worker(),worker(),worker()])};
+    await Promise.all(tok?[worker(),worker(),worker(),worker(),worker()]:[worker(),worker(),worker()])};
   const loadMaster=async src=>{dbg.push('Discogs album '+master+' (via '+src+')');
-    if(tok){try{dgRows=dgMap(await dgDirect(master));if(!dgRows.length)dgNote='no vinyl pressings listed';return}catch(e){dgNote=e.message==='401'?'your saved token was refused, so save a new one':'couldn’t load pressings ('+e.message+')';if(e.message==='401')localStorage.removeItem('nehub2-dgtoken')}}
-    if(DG_RELAY&&!dgRows.length){try{const d=await getJ(RL+'/variants?'+qs+'&master='+master,12000);dgRows=dgMap(d.versions);if(!dgRows.length)dgNote='no vinyl pressings listed';return}catch(e){if(!tok)dgNote='found the album, but Discogs is busy for the relay ('+e.message+'). Add your Discogs token below to load it from this device'}}
-    if(!tok&&!DG_RELAY)dgNote='found the album. Add your Discogs token below to load its pressings'};
+    try{dgRows=dgMap(await dgDirect(master));if(!dgRows.length)dgNote='no vinyl pressings listed'}
+    catch(e){dgNote=e.message==='503'?'the shared Discogs connection isn’t set up yet':e.message==='429'?'Discogs is busy right now, so try again in a minute':'couldn’t load pressings ('+e.message+')'}};
   mb('release-group?limit=5&query='+encodeURIComponent(`releasegroup:(${lq(clean)}) AND artist:(${lq(a.a)})`))
     .then(d=>(d['release-groups']||[]).filter(g=>(g.score||0)>=85).slice(0,2))
     .then(async gs=>{
@@ -620,13 +623,12 @@ function openVariants(a){vAlb=a;vList=[];
       if(master)await loadMaster('MusicBrainz');
       if(!master)for(const g of gs.slice(0,1)){const d=await mb('release?release-group='+g.id+'&inc=url-rels&limit=25');
         const m=(d.releases||[]).flatMap(r=>r.relations||[]).map(r=>((r.url||{}).resource||'').match(/discogs\.com\/release\/(\d+)/)).find(Boolean);
-        if(m){try{const rel=await getJ('https://api.discogs.com/releases/'+m[1]+(tok?'?token='+encodeURIComponent(tok):''),6000);if(rel.master_id){master=rel.master_id;await loadMaster('a release link')}}catch(e){}}}
-      if(!master&&tok){try{const r=await getJ('https://api.discogs.com/database/search?type=master&artist='+encodeURIComponent(a.a)+'&release_title='+encodeURIComponent(clean)+tq,8000);const id=((r.results||[])[0]||{}).id;if(id){master=id;await loadMaster('Discogs search')}}catch(e){}}
+        if(m){try{const rel=await dg('/releases/'+m[1],8000);if(rel.master_id){master=rel.master_id;await loadMaster('a release link')}}catch(e){}}}
+      if(!master){try{const r=await dg('/database/search?type=master&artist='+encodeURIComponent(a.a)+'&release_title='+encodeURIComponent(clean)+'&per_page=3',9000);const id=((r.results||[])[0]||{}).id;if(id){master=id;await loadMaster('Discogs search')}}catch(e){}}
       if(!master){try{const w=(a.a.toLowerCase().match(/[a-z0-9]{3,}/)||[''])[0].replace(/^the$/,'');
         const sq=`SELECT ?m WHERE { ?x wdt:P1954 ?m; rdfs:label ?l. FILTER(LCASE(STR(?l))=${JSON.stringify(clean.toLowerCase())})${w?` ?x wdt:P175 ?p. ?p rdfs:label ?pl. FILTER(CONTAINS(LCASE(STR(?pl)),${JSON.stringify(w)}))`:''} } LIMIT 3`;
         const r=await getJ('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(sq),6000);const id=(((r.results||{}).bindings||[])[0]||{}).m;
         if(id&&id.value){master=id.value;await loadMaster('Wikidata')}}catch(e){}}
-      if(!master&&DG_RELAY&&!tok){try{const m=await getJ(RL+'/master?'+qs,12000);if(m.master){master=m.master;await loadMaster('the relay')}}catch(e){}}
       if(dgRows.length){show([],dgRows);enrich()}
       // 2) MusicBrainz's own vinyl releases.
       let vin=[];for(const g of gs){const d=await mb('release?release-group='+g.id+'&inc=media+labels+artist-credits&limit=100');vin=vin.concat((d.releases||[]).filter(isVin))}
