@@ -4,8 +4,6 @@
   "compatibility_date": "2025-09-01",
   "workers_dev": true,
   // Keep variables set in the Cloudflare dashboard when Git builds deploy (secrets are always kept).
-  "keep_vars": true,
-  // NEHub accounts live in a SQLite Durable Object, so no dashboard setup is needed.
-  "durable_objects": { "bindings": [{ "name": "ACCOUNTS", "class_name": "Accounts" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Accounts"] }]
+  "keep_vars": true
+  // Accounts Durable Object is switched off for now: the Cloudflare build failed with it. See accounts.js.
 }
