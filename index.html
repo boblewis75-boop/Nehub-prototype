@@ -179,7 +179,7 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
 .setup{display:grid;gap:24px;background:var(--s1);border:1px solid var(--ln);border-radius:18px;padding:clamp(16px,3vw,28px);margin:16px 0 clamp(28px,4vw,48px)}
 @media(min-width:860px){.setup{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}}
 #crates button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-@media(max-width:700px){.bell{order:1}nav{order:2;width:100%}}
+@media(max-width:700px){.bell,.acct{order:1}nav{order:2;width:100%}}
 .chain{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .chain b{background:var(--s2);border:1px solid var(--ln);border-radius:12px;padding:12px 14px}
 .chain b.add{border-color:var(--ac);color:var(--ac)}
@@ -188,6 +188,14 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
 .rps{display:grid;gap:4px;margin-top:8px;padding-left:12px;border-left:2px solid var(--ln)}
 .rpf{display:flex;gap:8px;margin-top:8px}.rpf input{flex:1}
 .nl{display:grid;gap:4px}.nl a{display:block;padding:12px 14px;background:var(--s2);border-radius:12px;color:var(--ink);text-decoration:none}
+.gate{position:fixed;inset:0;z-index:30;background:var(--bg);display:none;overflow:auto;padding:24px 16px}
+.gate.on{display:block}
+.gate .box{max-width:420px;margin:6vh auto 0;display:grid;gap:16px}
+.gate form{display:grid;gap:12px}
+.gate .err{color:#ff8a70;min-height:1.2em}
+.acct{width:44px;padding:0;display:grid;place-items:center;font-weight:800}
+.buy{display:grid;gap:8px}.buy a{display:block;text-decoration:none;color:var(--ink);background:var(--s2);border-radius:12px;padding:12px 14px}
+.buy a b{display:block}.buy a span{font-size:14px;color:var(--mut)}
 .chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px}.chk input{width:20px;min-height:20px;height:20px}
 @media(prefers-reduced-motion:reduce){.spin,.pulse.on::after{animation:none}.card:hover .dk{transform:none}}
 </style>
@@ -198,6 +206,7 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
   <nav id="nav">
     <a href="#now">Now playing</a><a href="#collection">Collection</a><a href="#friends">Friends</a><a href="#feed">Thoughts</a><a href="#shop">Shop</a><a href="#start">Start here</a>
   </nav>
+  <button id="acct" class="acct" aria-label="Your account">?</button>
   <button id="bell" class="bell" aria-label="Notifications"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 21h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="dot"></span></button>
 </div></header>
 
@@ -263,10 +272,13 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
   </section>
 
   <section class="view" id="v-shop">
-    <div class="top"><div><h2>Shop the variants</h2><p class="mut">Every listing shows the disc you will actually get.</p></div>
-      <div class="chips" id="shopChips"></div></div>
+    <div class="top"><div><h2>Find any record</h2><p class="mut">Search any album and see where you can buy it on vinyl.</p></div></div>
+    <form id="shopF" class="row" style="margin-bottom:18px"><input id="shopQ" type="search" placeholder="Artist, album or catalog number" aria-label="Search for a record to buy" style="flex:1;min-width:200px"><button class="pri">Search</button></form>
+    <div class="shopg" id="shopRes"></div>
+    <div id="shopWantW"><h3 style="margin:26px 0 12px">Your wantlist</h3><div class="shopg" id="shopWant"></div></div>
+    <h3 style="margin:26px 0 12px">Popular coloured pressings</h3>
     <div class="shopg" id="shopg"></div>
-    <p class="note" style="margin-top:16px">Real releases; sellers and prices are samples.</p>
+    <p class="note" style="margin-top:16px">Where to buy opens each shop's own search for that record, so you see their real listings and prices.</p>
     <div class="trust">
       <div><h2>Who counts as trusted</h2>
         <ol class="crit" style="margin-top:16px">
@@ -303,6 +315,19 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
   </section>
 </main>
 
+<div class="gate" id="gate"><div class="box">
+  <div class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="#0c0a09" stroke="#ff5a36" stroke-width="2"/><circle cx="14" cy="14" r="5" fill="#ff5a36"/><circle cx="14" cy="14" r="1.4" fill="#14100e"/></svg>NEHub</div>
+  <h2 id="gTitle">Create your account</h2>
+  <p class="mut">Your shelf, wantlist and thoughts are saved to your account, so they're there on every device you sign in on.</p>
+  <form id="gForm" autocomplete="on">
+    <label id="gNameL">Your name<input id="gName" autocomplete="nickname" maxlength="40" placeholder="What friends call you"></label>
+    <label>Email<input id="gEmail" type="email" autocomplete="username" inputmode="email" autocapitalize="off" required></label>
+    <label>Password<input id="gPw" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters"></label>
+    <p class="err sm" id="gErr" role="alert"></p>
+    <button class="pri" id="gGo">Create account</button>
+  </form>
+  <p class="sm"><span id="gAlt">Already have an account?</span> <button id="gSwap" style="min-height:36px">Sign in</button></p>
+</div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="ov" id="ov" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
 
@@ -319,11 +344,13 @@ const people=[
  {h:'velvetrooms',n:'Theo',sh:[['be',1],['am',0],['bs',0]],now:['be',1]},
  {h:'needle_drop_sam',n:'Sam',sh:[['fm',0],['pf',0]],now:['pf',0]},
  {h:'wax_and_wane',n:'Lena',sh:[['lg',0],['or',0],['ts',0],['am',0]],now:null}];
-let col=[['ts',0],['be',0],['be',1],['or',0],['pf',0],['fm',0],['am',0]].map(([r,c],i)=>({r,c,i}));
+let col=[];// a new account starts with an empty shelf
 const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem('nehub2-'+k));localStorage.setItem('nehub2-'+k,JSON.stringify(v))}catch(e){return null}};
 const pick=store('pick')||{};
-let plays=[],want=[],fol=['firstspin_maya','cratedigger_jo','groovegarden'],myName='you',crates=[{n:'Sunday morning',ids:[4,5,1]},{n:'Party starters',ids:[0,3,6]}],got=[],seen=[],cr=-1,openRp=-1;
-const save=()=>{store('state',{recs:recs.filter(r=>r.id[0]==='u'),col,posts,plays,want,fol,myName,crates,got,seen,defRec});checkBadges();renderBell()};
+let plays=[],want=[],wantA=[],fol=[],myName='you',crates=[],got=[],seen=[],cr=-1,openRp=-1;
+let SK='state-guest';// this device's copy of the signed-in person's data
+const snap=()=>({recs:recs.filter(r=>r.id[0]==='u'),col,posts:posts.filter(p=>p.u==='you'||(p.rp||[]).some(r=>r.u==='you')||p.mine),plays,want,wantA,fol,myName,crates,got,seen,defRec,at:Date.now()});
+const save=()=>{store(SK,snap());checkBadges();renderBell();sync()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
@@ -669,7 +696,7 @@ function renderCol(){
   let l=col.filter(x=>{const rec=R(x.r),cp=rec.cp[x.c];return match(x)&&(cr<0||(crates[cr]&&crates[cr].ids.includes(x.i)))&&(rec.t+' '+rec.a+' '+cp.v).toLowerCase().includes(q)});
   const s=$('sort').value;
   if(s==='a')l.sort((a,b)=>R(a.r).a.localeCompare(R(b.r).a));else if(s==='y')l.sort((a,b)=>R(a.r).y-R(b.r).y);else l.sort((a,b)=>b.i-a.i);
-  $('grid').innerHTML=l.length?l.map(x=>{const rec=R(x.r),cp=rec.cp[x.c];return `<button class="card" data-i="${x.i}"><div class="sleeve"><div class="dk">${disc(cp)}</div><div class="cv">${cover(rec)}</div></div><h3>${esc(rec.t)}</h3><p class="mut sm">${esc(rec.a)} · ${rec.y}</p><span class="pill" style="margin-top:6px"><i style="background:${cp.c[0]}"></i>${esc(cp.v)}</span></button>`}).join(''):`<div class="empty">No records match. Try another filter.</div>`;
+  $('grid').innerHTML=l.length?l.map(x=>{const rec=R(x.r),cp=rec.cp[x.c];return `<button class="card" data-i="${x.i}"><div class="sleeve"><div class="dk">${disc(cp)}</div><div class="cv">${cover(rec)}</div></div><h3>${esc(rec.t)}</h3><p class="mut sm">${esc(rec.a)} · ${rec.y}</p><span class="pill" style="margin-top:6px"><i style="background:${cp.c[0]}"></i>${esc(cp.v)}</span></button>`}).join(''):`<div class="empty">${col.length?'No records match. Try another filter.':'Your shelf is empty. Scan a barcode or tap Add by hand to put your first record on it.'}</div>`;
   const colored=col.filter(x=>!(R(x.r).cp[x.c].fx==='solid'&&R(x.r).cp[x.c].c[0]<'#33')).length;
   $('stats').innerHTML=`<div><b>${col.length}</b><span class="mut sm">records</span></div><div><b>${new Set(col.map(x=>R(x.r).a)).size}</b><span class="mut sm">artists</span></div><div><b>${colored}</b><span class="mut sm">coloured variants</span></div><div><b>${col.filter(x=>/of/.test(R(x.r).cp[x.c].ed)).length}</b><span class="mut sm">numbered editions</span></div><div><b>${plays.length}</b><span class="mut sm">plays logged</span></div><div><b>${want.length}</b><span class="mut sm">on wantlist</span></div><div><b>$${col.reduce((a,x)=>a+(x.paid||0),0).toFixed(0)}</b><span class="mut sm">spent (from your notes)</span></div>`;
   const cnt={};plays.forEach(p=>{if(R(p.r))cnt[p.r]=(cnt[p.r]||0)+1});const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5),mx=top.length?top[0][1]:1;
@@ -741,15 +768,44 @@ $('compose').onsubmit=e=>{e.preventDefault();const t=$('cTxt').value.trim();if(!
   posts.unshift({u:'you',r,c:+c,s:+$('cStars').value,t,ago:'now',lk:0});save();$('cTxt').value='';renderFeed()};
 
 /* shop */
-const shop=[{r:'lg',c:0,p:38,s:'Indie shop',st:'Record Store Day 2023, 2 left'},{r:'bs',c:0,p:27,s:'Label store',st:'In stock'},{r:'be',c:1,p:36,s:'Indie shop',st:'Indie exclusive, in stock'},{r:'am',c:0,p:29,s:'Indie shop',st:'In stock'},{r:'ts',c:0,p:30,s:'Artist store',st:'In stock'},{r:'fm',c:0,p:24,s:'Marketplace · seller 99.8%',st:'Used, NM/VG+'}];
-let sf='All';
-function renderShop(){
-  $('shopChips').innerHTML=['All','Wantlist','Artist store','Label store','Indie shop','Marketplace'].map(f=>`<button aria-pressed="${f===sf}" data-s="${f}">${f}</button>`).join('');
-  $('shopg').innerHTML=shop.filter(x=>sf==='All'||(sf==='Wantlist'?want.includes(x.r+':'+x.c):x.s.startsWith(sf))).map(x=>{const rec=R(x.r),cp=rec.cp[x.c],own=col.some(y=>y.r===x.r&&y.c===x.c);return `<div class="item"><div class="sleeve"><div class="dk">${disc(cp)}</div><div class="cv">${cover(rec)}</div></div><div><h3>${esc(rec.t)}</h3><p class="mut sm">${esc(rec.a)}</p></div><span class="pill"><i style="background:${cp.c[0]}"></i>${esc(cp.v)}</span><p class="sm mut">${esc(x.s)} · ${esc(x.st)}</p><div class="row" style="justify-content:space-between"><span class="price">$${x.p}</span><div class="row">${own?'':`<button class="want" data-w="${x.r}:${x.c}" aria-pressed="${want.includes(x.r+':'+x.c)}">${want.includes(x.r+':'+x.c)?'♥ Wanted':'♡ Want'}</button>`}<button ${own?'disabled':''} data-b>${own?'On your shelf':'View at seller'}</button></div></div></div>`}).join('');
-}
-$('shopChips').onclick=e=>{const b=e.target.closest('[data-s]');if(b){sf=b.dataset.s;renderShop()}};
-$('shopg').onclick=e=>{const w=e.target.closest('[data-w]');if(w){const k=w.dataset.w;want=want.includes(k)?want.filter(x=>x!==k):want.concat(k);save();renderShop();renderCol();return}
-  const b=e.target.closest('[data-b]');if(b)b.textContent='Opens seller site'};
+const shop=[{r:'lg',c:0},{r:'bs',c:0},{r:'be',c:1},{r:'am',c:0},{r:'ts',c:0},{r:'fm',c:0}];
+let shopRes=[],buyMap=[];
+function buyLinks(a){const q=encodeURIComponent(a.a+' '+a.t),qv=encodeURIComponent(a.a+' '+a.t+' vinyl');
+  return [['Discogs Marketplace','New and used copies from rated sellers, every pressing','https://www.discogs.com/sell/list?format=Vinyl&q='+q],
+    a.cat&&['This exact pressing on Discogs','Catalog number '+a.cat+(a.v?' · '+a.v:''),'https://www.discogs.com/search/?type=release&format_exact=Vinyl&q='+encodeURIComponent(a.cat)],
+    ['eBay','Vinyl records, new and used','https://www.ebay.com/sch/i.html?_sacat=176985&_nkw='+qv],
+    ['Bandcamp','Buy direct from the artist or label','https://bandcamp.com/search?item_type=a&q='+q],
+    ['Newbury Comics','New England record shop, known for exclusive colours','https://www.newburycomics.com/search?q='+qv],
+    ['Turntable Lab','Records plus turntables and gear','https://www.turntablelab.com/search?q='+q],
+    ['Amazon','Large selection of new pressings','https://www.amazon.com/s?i=popular&k='+qv],
+    ['Target','Often carries store-exclusive colour variants','https://www.target.com/s?searchTerm='+qv]].filter(Boolean)}
+function openBuy(a){openP(`<div class="top" style="margin:0"><div><h2>Where to buy</h2><p class="mut">${esc(a.t)} · ${esc(a.a)}</p></div><button data-x>Close</button></div>
+  <div class="buy">${buyLinks(a).map(([n,d,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(n)} ↗</b><span>${esc(d)}</span></a>`).join('')}</div>
+  <p class="note">Each link opens that shop's search for this record. Check the listing says vinyl and the colour you want before you buy.</p>`)}
+function buyBtn(a){buyMap.push(a);return `<button class="pri" data-buy="${buyMap.length-1}">Where to buy</button>`}
+function recCard(r,c){const rec=R(r),cp=rec.cp[c],k=r+':'+c,own=col.some(y=>y.r===r&&y.c===c),w=want.includes(k);
+  return `<div class="item"><div class="sleeve"><div class="dk">${disc(cp)}</div><div class="cv">${cover(rec)}</div></div><div><h3>${esc(rec.t)}</h3><p class="mut sm">${esc(rec.a)}${rec.y?' · '+rec.y:''}</p></div><span class="pill"><i style="background:${cp.c[0]}"></i>${esc(cp.v)}</span>${rec.cat?`<p class="sm mut">Catalog ${esc(rec.cat)}</p>`:''}<div class="row" style="justify-content:flex-end">${own?'<span class="sm mut">On your shelf</span>':`<button class="want" data-w="${k}" aria-pressed="${w}">${w?'♥ Wanted':'♡ Want'}</button>`}${buyBtn({t:rec.t,a:rec.a,cat:rec.cat,v:cp.v})}</div></div>`}
+function albCard(a){const w=wantA.some(x=>x.id===a.id),rec={id:'s'+a.id,t:a.t,a:a.a,cv:['#2a221c','#ff5a36','#f6eee6'],img:a.img};
+  return `<div class="item"><div class="sleeve"><div class="dk">${disc({v:'',fx:'solid',c:['#141414'],l:'#f6eee6'})}</div><div class="cv">${cover(rec)}</div></div><div><h3>${esc(a.t)}</h3><p class="mut sm">${esc(a.a)}${a.y?' · '+esc(a.y):''}</p></div><div class="row" style="justify-content:flex-end"><button class="want" data-wa="${esc(a.id)}" aria-pressed="${w}">${w?'♥ Wanted':'♡ Want'}</button>${buyBtn(a)}</div></div>`}
+function renderShop(){buyMap=[];
+  const q=($('shopQ')||{}).value||'';
+  $('shopRes').innerHTML=shopRes===null?'<p class="mut">Searching…</p>':shopRes.length?shopRes.map(albCard).join(''):(shopRes.err?`<p class="mut">${esc(shopRes.err)}</p>`:'');
+  const wl=want.filter(k=>{const [r,c]=k.split(':');return R(r)&&R(r).cp[+c]}).map(k=>{const [r,c]=k.split(':');return recCard(r,+c)}).concat(wantA.map(albCard));
+  $('shopWant').innerHTML=wl.length?wl.join(''):'<p class="mut">Tap ♡ Want on any record and it shows up here.</p>';
+  $('shopg').innerHTML=shop.filter(x=>R(x.r)).map(x=>recCard(x.r,x.c)).join('')}
+function shopSearch(q){q=q.trim();if(!q)return;const cb='nehubShop'+Date.now(),sc=document.createElement('script');shopRes=null;renderShop();
+  const by=/^[\dA-Z\- ]{4,}$/i.test(q)&&/\d/.test(q)&&!/\s.*\s/.test(q);
+  window[cb]=d=>{delete window[cb];sc.remove();const seenK=new Set();
+    shopRes=(d.results||[]).filter(r=>r.collectionName).map(r=>({id:String(r.collectionId),t:r.collectionName.replace(/ - (Single|EP)$/,''),a:r.artistName,y:(r.releaseDate||'').slice(0,4),img:(r.artworkUrl100||'').replace('100x100bb','600x600bb')}))
+      .filter(a=>{const k=(a.a+'|'+a.t).toLowerCase();if(seenK.has(k))return false;seenK.add(k);return true}).slice(0,12);
+    if(by)shopRes.unshift({id:'cat-'+q,t:'Catalog number '+q,a:'Any artist',cat:q,img:''});
+    if(!shopRes.length)shopRes.err='No albums found. Try the artist and album name.';renderShop()};
+  sc.onerror=()=>{sc.remove();shopRes=[];shopRes.err='Couldn’t reach the album search. Check your connection and try again.';renderShop()};
+  sc.src='https://itunes.apple.com/search?entity=album&media=music&limit=20&term='+encodeURIComponent(q)+'&callback='+cb;document.head.appendChild(sc)}
+$('shopF').onsubmit=e=>{e.preventDefault();$('shopQ').blur();shopSearch($('shopQ').value)};
+$('v-shop').addEventListener('click',e=>{const bb=e.target.closest('[data-buy]');if(bb){openBuy(buyMap[+bb.dataset.buy]);return}
+  const w=e.target.closest('[data-w]');if(w){const k=w.dataset.w;want=want.includes(k)?want.filter(x=>x!==k):want.concat(k);save();renderShop();renderCol();return}
+  const wa=e.target.closest('[data-wa]');if(wa){const id=wa.dataset.wa,a=(shopRes||[]).concat(wantA).find(x=>x.id===id);if(!a)return;wantA=wantA.some(x=>x.id===id)?wantA.filter(x=>x.id!==id):wantA.concat({id:a.id,t:a.t,a:a.a,y:a.y,img:a.img,cat:a.cat});save();renderShop();renderCol()}});
 $('shops').innerHTML=[['Bandcamp','https://bandcamp.com','Buy direct from artists and labels'],['Rough Trade','https://www.roughtrade.com','Indie shop in the UK and US, store-exclusive variants'],['Newbury Comics','https://www.newburycomics.com','New England chain known for exclusive colour variants'],['Amoeba Music','https://www.amoeba.com','Large independent shop, new and used'],['Turntable Lab','https://www.turntablelab.com','Records plus turntables and gear'],['Discogs Marketplace','https://www.discogs.com/sell/list','Rare and used pressings, filter by seller rating']]
  .map(([n,u,d])=>`<a href="${u}" target="_blank" rel="noopener"><b>${n}</b><span>${d}</span></a>`).join('');
 
@@ -809,10 +865,10 @@ let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on'
 function badges(){const colored=col.filter(x=>!(R(x.r).cp[x.c].fx==='solid'&&R(x.r).cp[x.c].c[0]<'#33')).length;
   return [['first','First record','Add a record to your shelf',col.length>=1],['ten','Shelf of ten','Own 10 records',col.length>=10],['colour','Colour collector','Own 5 coloured variants',colored>=5],['spin','Spin cycle','Log 5 plays',plays.length>=5],['social','Social needle','Follow 4 people',fol.length>=4],['critic','Critic','Post a thought',posts.some(p=>p.u==='you')],['grade','Grader','Grade one of your records',col.some(x=>x.gm)],['crate','Curator','Make your own crate',crates.length>2],['clean','Clean freak','Clean a record',col.some(x=>x.cl)],['dig','Crate digger','Scan a barcode to add a record',col.some(x=>x.sc)]]}
 function checkBadges(silent){for(const b of badges())if(b[3]&&!got.includes(b[0])){got.push(b[0]);if(!silent)toast('Badge unlocked: '+b[1])}
-  try{localStorage.setItem('nehub2-state',JSON.stringify({...JSON.parse(localStorage.getItem('nehub2-state')||'{}'),got}))}catch(e){}}
+  const o=store(SK);if(o)store(SK,{...o,got})}
 function renderBadges(){$('badges').innerHTML=badges().map(b=>{const on=got.includes(b[0]);return `<div class="${on?'':'off'}"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" fill="${on?'#ff5a36':'#3a3029'}"/><circle cx="22" cy="22" r="14" fill="none" stroke="rgba(0,0,0,.25)"/><circle cx="22" cy="22" r="8" fill="${on?'#f6eee6':'#2a221c'}"/><circle cx="22" cy="22" r="2" fill="#14100e"/></svg><span><b>${b[1]}</b><br><span class="mut">${on?'Unlocked':b[2]}</span></span></div>`}).join('')}
 function notes(){const n=[];
-  want.forEach(k=>{const x=shop.find(y=>y.r+':'+y.c===k);if(x)n.push({k:'w'+k,t:`${R(x.r).t} (${R(x.r).cp[x.c].v}) from your wantlist is available at a ${x.s.split(' ·')[0].toLowerCase()}: ${x.st}, $${x.p}.`,go:'shop'})});
+  want.forEach(k=>{const [r,c]=k.split(':'),x=R(r);if(x&&x.cp[+c])n.push({k:'w'+k,t:`${x.t} (${x.cp[+c].v}) is on your wantlist. See where to buy it in the shop.`,go:'shop'})});
   people.filter(p=>fol.includes(p.h)&&p.now).forEach(p=>n.push({k:'s'+p.h,t:`${p.n} is spinning ${R(p.now[0]).t} (${R(p.now[0]).cp[p.now[1]].v}).`,go:'friends'}));
   posts.filter(p=>p.u==='you').forEach(p=>n.push({k:'l'+p.t.slice(0,24),t:`Maya liked your thought on ${R(p.r).t}.`,go:'feed'}));
   return n}
@@ -851,15 +907,71 @@ function renderSetup(){const a=$('su1').value,b=$('su2').value,ch=['Turntable'],
   $('tips').innerHTML=tips.map(t=>`<li>${t}</li>`).join('')}
 $('su1').onchange=renderSetup;$('su2').onchange=renderSetup;
 
-const sv=store('state');
-if(sv&&sv.col){(sv.recs||[]).forEach(r=>recs.push(r));col=sv.col.filter(x=>R(x.r));posts=sv.posts||posts;plays=sv.plays||[];want=sv.want||[];fol=sv.fol||fol;myName=sv.myName||myName;crates=sv.crates||crates;got=sv.got||[];seen=sv.seen||[];defRec=sv.defRec||null}
-{const d=defRec&&R(defRec[0])&&{r:defRec[0],c:defRec[1]}||col[0];if(d)np={idle:true,r:d.r,c:d.c,t:0,pos:0,play:true}}
+/* accounts: each person signs in, and their data is saved to their account through the NEHub relay */
+const API=DG_RELAY.replace(/\/$/,'');
+let AUTH=store('auth'),syncT=null,syncing=false;
+const POSTS0=JSON.stringify(posts.filter(p=>p.u!=='you'));
+function applyState(sv,name){
+  for(let i=recs.length-1;i>=0;i--)if(recs[i].id[0]==='u')recs.splice(i,1);
+  col=[];posts=JSON.parse(POSTS0);plays=[];want=[];wantA=[];fol=[];myName=name||'you';crates=[];got=[];seen=[];defRec=null;cr=-1;
+  if(sv){(sv.recs||[]).forEach(r=>{if(!R(r.id))recs.push(r)});col=(sv.col||[]).filter(x=>R(x.r));
+    const mine=(sv.posts||[]).filter(p=>R(p.r));const others=posts;
+    posts=mine.filter(p=>p.u==='you').concat(others.map(p=>mine.find(m=>m.u===p.u&&m.t===p.t)||p));
+    plays=sv.plays||[];want=sv.want||[];wantA=sv.wantA||[];fol=sv.fol||[];myName=sv.myName||myName;crates=sv.crates||[];got=sv.got||[];seen=sv.seen||[];defRec=sv.defRec||null}
+  const d=defRec&&R(defRec[0])&&{r:defRec[0],c:defRec[1]}||col[0]||{r:'ts',c:0};np={idle:true,r:d.r,c:d.c,t:0,pos:0,play:true};det={s:'idle'}}
+async function api(path,opt={}){const h={'Content-Type':'application/json'};if(AUTH)h.Authorization='Bearer '+AUTH.token;
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),15000);
+  try{const r=await fetch(API+path,{...opt,headers:h,signal:ctl.signal});let j={};try{j=await r.json()}catch(e){}
+    if(!r.ok){const e=new Error(j.error||('Server error '+r.status));e.status=r.status;throw e}return j}
+  catch(e){if(e.name==='AbortError'){const x=new Error('The server took too long. Try again.');x.status=0;throw x}if(!e.status&&e.status!==0){e.status=0;if(!/Server|account|password|email/i.test(e.message))e.message='Couldn’t reach the NEHub server. Check your connection.'}throw e}
+  finally{clearTimeout(tm)}}
+function sync(){if(!AUTH)return;clearTimeout(syncT);syncT=setTimeout(pushNow,1200)}
+async function pushNow(){if(!AUTH)return;if(syncing){sync();return}syncing=true;
+  try{await api('/me/data',{method:'PUT',body:JSON.stringify({data:store(SK)||snap()})});store('dirty-'+AUTH.user.id,0)}
+  catch(e){store('dirty-'+AUTH.user.id,1);if(e.status===401)signedOut('Please sign in again.')}
+  finally{syncing=false}}
+window.addEventListener('online',()=>{if(AUTH&&store('dirty-'+AUTH.user.id))pushNow()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&syncT){clearTimeout(syncT);syncT=null;pushNow()}});
+function renderAcct(){$('acct').textContent=AUTH?((myName&&myName!=='you'?myName:AUTH.user.name||AUTH.user.email)[0]||'?').toUpperCase():'?'}
+function renderAll(){renderAcct();route();renderNP();renderCol();renderFeed();fillRec();renderShop();renderFriends();renderBell();renderSetup()}
+async function startSession(a){AUTH=a;store('auth',a);SK='state-'+a.user.id;
+  const local=store(SK);applyState(local,a.user.name);renderAll();
+  try{const me=await api('/me');AUTH.user=me.user;store('auth',AUTH);
+    const dirty=store('dirty-'+a.user.id);
+    if(me.data&&!(dirty&&local&&(local.at||0)>(me.data.at||0))){store(SK,me.data);applyState(me.data,me.user.name);renderAll()}
+    else if(local&&(dirty||!me.data))pushNow()}
+  catch(e){if(e.status===401)signedOut('Please sign in again.');else if(local)toast('Offline: showing the copy saved on this device')}}
+function signedOut(msg){if(AUTH)try{localStorage.removeItem('nehub2-'+SK)}catch(e){}
+  AUTH=null;try{localStorage.removeItem('nehub2-auth')}catch(e){}SK='state-guest';applyState(null);renderAll();showGate(false,msg)}
+let gUp=true;
+function showGate(up,msg){gUp=up;$('gTitle').textContent=up?'Create your account':'Sign in to NEHub';$('gNameL').style.display=up?'':'none';
+  $('gGo').textContent=up?'Create account':'Sign in';$('gAlt').textContent=up?'Already have an account?':'New to NEHub?';$('gSwap').textContent=up?'Sign in':'Create an account';
+  $('gPw').autocomplete=up?'new-password':'current-password';$('gErr').textContent=msg||'';$('gate').classList.add('on');document.body.style.overflow='hidden'}
+function hideGate(){$('gate').classList.remove('on');document.body.style.overflow=''}
+$('gSwap').onclick=()=>showGate(!gUp);
+$('gForm').onsubmit=async e=>{e.preventDefault();const b=$('gGo');if(b.disabled)return;
+  const email=$('gEmail').value.trim(),password=$('gPw').value,name=$('gName').value.trim();
+  if(password.length<8){$('gErr').textContent='Use a password of at least 8 characters.';return}
+  b.disabled=true;const was=b.textContent;b.textContent=gUp?'Creating…':'Signing in…';$('gErr').textContent='';
+  try{const j=await api(gUp?'/auth/signup':'/auth/login',{method:'POST',body:JSON.stringify({email,password,name})});
+    $('gPw').value='';hideGate();await startSession(j);if(gUp){store(SK,snap());pushNow();toast('Welcome to NEHub! Your shelf is ready for its first record.')}else toast('Signed in')}
+  catch(err){$('gErr').textContent=err.message}
+  finally{b.disabled=false;b.textContent=was}};
+$('acct').onclick=()=>{if(!AUTH){showGate(false);return}
+  openP(`<div class="top" style="margin:0"><h2>Your account</h2><button data-x>Close</button></div>
+  <p><b>${esc(myName!=='you'?myName:AUTH.user.name)}</b><br><span class="mut">${esc(AUTH.user.email)}</span></p>
+  <p class="mut sm">Your shelf, crates, wantlist, plays and thoughts save to this account automatically, so they show up on any device you sign in on.</p>
+  <div class="row"><button id="acctSync">Save now</button><button id="acctOut">Sign out</button></div>`)};
+$('panel').addEventListener('click',async e=>{if(e.target.id==='acctSync'){await pushNow();toast(AUTH&&!store('dirty-'+AUTH.user.id)?'Saved to your account':'Couldn’t save yet. It will retry when you’re online.')}
+  if(e.target.id==='acctOut'){shut();const t=AUTH;if(syncT){clearTimeout(syncT);await pushNow()}try{if(t)await api('/auth/logout',{method:'POST',body:'{}'})}catch(x){}signedOut('Signed out. Sign in to see your shelf.')}});
+if(AUTH&&AUTH.user){SK='state-'+AUTH.user.id;applyState(store(SK),AUTH.user.name)}else applyState(null);
 const gl={solid:'One opaque colour, classic black included.',translucent:'See-through colour. Hold it to a lamp and it glows.',splatter:'Flecks of colour thrown onto the base colour.',marble:'Colours mixed into streaks, so every copy is unique.',swirl:'Colours twisted outward from the centre.',half:'Two colours split down the middle.',picture:'Artwork printed under a clear layer.',smoke:'Clear vinyl with dark smoky wisps inside.',cloudy:'Soft clouds of a second colour.',galaxy:'Deep base with nebula colours and tiny specks.',cic:'One colour pressed inside another, like a yolk.',tri:'Three colours in equal slices.',pinwheel:'Alternating colour slices.',rainbow:'Many colours blended round the disc.',glow:'Glows after you charge it with light.'};
 const smp={solid:['#141414'],translucent:['#e0413a'],splatter:['#2f6fd6','#ffffff','#f6c431'],marble:['#f4e3cf','#7a4bd1','#2a1840'],swirl:['#111111','#45c2b1'],half:['#f6c431','#1b1b1b'],picture:['#a7c7e7','#f4a6b8','#ffffff'],smoke:['#e8e8e8','#1c1a1a'],cloudy:['#a7cbea','#ffffff'],galaxy:['#0d0b1a','#7a3fb5','#2f9ed6'],cic:['#e8e8e8','#2f5fd0'],tri:['#c8262c','#f2f2f2','#2f5fd0'],pinwheel:['#f4d23c','#111111'],rainbow:['#e8433a','#f08a24','#f4d23c','#2f9e5a','#2f5fd0','#8f5bd6'],glow:['#d8f5b0']};
 $('gloss').innerHTML=Object.keys(gl).map(k=>`<div>${disc({v:fxName[k],fx:k,c:smp[k],l:'#f6eee6',clear:k==='cic'})}<h3 style="margin-top:8px">${fxName[k]}</h3><p class="mut sm">${gl[k]}</p></div>`).join('');
 $('grade').innerHTML=[['Mint (M)',100,'Sealed or never played'],['Near Mint (NM)',90,'Nearly perfect'],['VG+',75,'Light marks, still sounds great'],['VG',55,'Some surface noise in quiet parts'],['Good (G)',35,'Plays through, with noise'],['Poor (P)',15,'Damaged; for the sleeve only']].map(([n,w,d])=>`<div><b>${n}</b><span><i style="width:${w}%"></i><span class="mut sm">${d}</span></span></div>`).join('');
 $('heroDisc').innerHTML=disc(R('ts').cp[0],true);
-pruneSearch(defRec&&defRec[0]);recs.forEach(r=>{if(r.id[0]==='u')r.cp.forEach(c=>c.v=tc(c.v))});recs.forEach(findArt);checkBadges(true);route();renderNP();renderCol();renderFeed();fillRec();renderShop();renderFriends();renderBell();renderSetup();
+pruneSearch(defRec&&defRec[0]);recs.forEach(r=>{if(r.id[0]==='u')r.cp.forEach(c=>c.v=tc(c.v))});recs.forEach(findArt);checkBadges(true);route();renderNP();renderCol();renderFeed();fillRec();renderShop();renderFriends();renderBell();renderSetup();renderAcct();
+if(AUTH&&AUTH.user)startSession(AUTH);else showGate(true);
 }
 </script>
 </body>

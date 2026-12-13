@@ -2,5 +2,8 @@
   "name": "nehub-discogs",
   "main": "src/index.js",
   "compatibility_date": "2025-09-01",
-  "workers_dev": true
+  "workers_dev": true,
+  // NEHub accounts live in a SQLite Durable Object, so no dashboard setup is needed.
+  "durable_objects": { "bindings": [{ "name": "ACCOUNTS", "class_name": "Accounts" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Accounts"] }]
 }

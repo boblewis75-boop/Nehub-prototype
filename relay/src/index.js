@@ -4,6 +4,7 @@
 //   GET /health                          -> is the token set, and does Discogs accept it (never shows the token)
 //   GET /master?artist=...&title=...     -> { master } : just the Discogs master id (1 Discogs call)
 //   GET /variants?artist=...&title=...   -> { master, versions: [...] }  (add &master=ID to skip the search)
+//   /auth/signup, /auth/login, /auth/logout, /me, /me/data -> NEHub accounts (see accounts.js)
 //   GET /dg/<discogs path>?...           -> Discogs' own answer, sent with the shared token. Only read-only paths:
 //        /masters/ID, /masters/ID/versions, /releases/ID, /database/search
 // Answers are kept in Cloudflare's edge cache (shared by everyone using the app), so repeat lookups
@@ -11,9 +12,14 @@
 // Discogs limits requests per IP, and Cloudflare Workers share IPs, so this relay retries politely on 429
 // and remembers answers in memory for a while.
 
+import { Accounts, isAccountRoute, handleAccounts } from './accounts.js';
+export { Accounts };
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Max-Age': '86400',
   'Content-Type': 'application/json; charset=utf-8',
 };
 const MEMO = new Map(); // per-instance memory cache: key -> { at, body }
@@ -23,6 +29,7 @@ export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     const url = new URL(req.url);
+    if (isAccountRoute(url.pathname)) return handleAccounts(req, env, url, json);
     const token = (env.DISCOGS_TOKEN || '').trim();
     const dg = (path) => discogs(path, token);
 
