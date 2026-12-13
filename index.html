@@ -421,7 +421,7 @@ function renderNP(){
   $('deck').classList.toggle('paused',!np.play);
   $('npCover').innerHTML=cover(rec);
   $('npSide').textContent='Side '+tr[0][0]+' · track '+tr[0];
-  $('npTrack').textContent=tr[1];
+  $('npTrack').textContent=np.song||tr[1];
   $('npArtist').textContent=rec.a+' — '+rec.t+' ('+rec.y+')';
   $('npPills').innerHTML=`<span class="pill"><i style="background:${cp.c[0]}"></i>${esc(cp.v)}</span><span class="pill">${fxName[cp.fx]}</span><span class="pill">${esc(cp.w)}</span><span class="pill">${esc(cp.ed)}</span>`;
   $('npList').innerHTML=rec.tr.map((x,i)=>`<li class="${i===np.t?'cur':''}"><span>${x[0]}</span><span>${esc(x[1])}</span><span>${fmt(x[2])}</span></li>`).join('');
@@ -436,16 +436,42 @@ function tick(d){if(np.idle)return;const rec=R(np.r),tr=rec.tr[np.t];np.pos+=d;
 setInterval(()=>{if(np.play)tick(1)},1000);
 function renderDet(){
   const e=$('detect');
-  if(det.s==='listening')e.innerHTML=`<div class="listen"><div class="pulse on"></div><div><b>Listening…</b><p class="mut sm">Hold your phone near the speakers.</p></div></div>`;
+  if(det.s==='listening')e.innerHTML=`<div class="listen"><div class="pulse on"></div><div><b>Listening…</b><p class="mut sm">Hold your phone near the speakers.${det.real?' This takes up to 15 seconds.':''}</p></div></div>`;
   else if(det.s==='choose'){const rec=R(det.r);
     e.innerHTML=`<div><b>Heard "${esc(rec.tr[det.t][1])}" from ${esc(rec.t)}.</b><p class="mut sm">You own ${col.filter(x=>x.r===det.r).length} copies. Which one is on the platter?</p></div><div class="copies">${col.filter(x=>x.r===det.r).map(x=>`<button data-c="${x.c}">${disc(rec.cp[x.c])}<span>${esc(rec.cp[x.c].v)}</span></button>`).join('')}</div>`;}
+  else if(det.s==='nomatch')e.innerHTML=`<div class="listen"><div class="pulse"></div><div style="flex:1"><b>Couldn’t catch that one.</b><p class="mut sm">Turn it up a little, hold your phone closer to the speakers, and try again.</p></div><button class="pri" id="lsn">Listen</button></div>`;
+  else if(det.s==='err')e.innerHTML=`<div class="listen"><div class="pulse"></div><div style="flex:1"><b>Listening didn’t work.</b><p class="mut sm">${esc(det.msg)}. If NEHub can’t use the microphone, allow it in Settings › NEHub.</p></div><button class="pri" id="lsn">Listen</button></div>`;
+  else if(det.s==='heard'){const r=det.res,a=det.alb;e.innerHTML=`<div class="listen"><div class="pulse" style="background:var(--ac)"></div><div style="flex:1"><b>Heard “${esc(r.title)}” by ${esc(r.artist)}</b><p class="mut sm">${a?`From ${esc(a.t)}. It isn’t on your shelf yet.`:'Looking up the album…'}</p></div></div><div class="row">${a?'<button class="pri" id="find">Find my pressing</button>':''}<button id="lsn">Listen again</button></div>`}
   else if(det.s==='flip')e.innerHTML=`<div class="listen"><div class="pulse" style="background:var(--ac)"></div><div style="flex:1"><b>Side ${det.a} is done.</b><p class="mut sm">Flip the record to side ${det.b}, then drop the needle.</p></div><button class="pri" id="flip">Flipped it</button></div>`;
   else if(det.s==='done')e.innerHTML=`<div class="listen"><div class="pulse" style="background:var(--ac)"></div><div style="flex:1"><b>That's the whole record.</b><p class="mut sm">Added to your listening history.</p></div></div><div class="row"><button class="pri" id="lsn">Listen</button></div>`;
   else if(np.idle)e.innerHTML=`<div class="listen"><div class="pulse"></div><div style="flex:1"><b>Waiting for music</b><p class="mut sm">Tap Listen when a record is playing. Until then, your default record spins here.</p></div><button class="pri" id="lsn">Listen</button></div>
     <div class="row" style="justify-content:space-between"><span class="sm mut">Default record: <b style="color:var(--ink)">${esc(R(np.r).t)}</b></span><button id="pickRec">Change record</button></div>
-    <p class="note">In the prototype, Listen picks a record from your shelf. The app would use the microphone.</p>`;
-  else e.innerHTML=`<div class="listen"><div class="pulse"></div><div style="flex:1"><b>${det.s==='matched'?'Matched to your copy':'Detected from your speakers'}</b><p class="mut sm">Showing ${esc(R(np.r).cp[np.c].v)} from your shelf.</p></div><button class="pri" id="lsn">Listen</button></div><p class="note">In the prototype, Listen picks a record from your shelf. The app would use the microphone.</p>`;
+    ${canHear()?'<p class="note">Listen uses Shazam to recognise the song and how far in it is.</p>':'<p class="note">On the website, Listen picks a record from your shelf. In the NEHub iPhone app, it uses Shazam to really recognise the song.</p>'}`;
+  else e.innerHTML=`<div class="listen"><div class="pulse"></div><div style="flex:1"><b>${det.s==='matched'?'Matched to your copy':'Detected from your speakers'}</b><p class="mut sm">Showing ${esc(R(np.r).cp[np.c].v)} from your shelf.</p></div><button class="pri" id="lsn">Listen</button></div>${canHear()?'<p class="note">Listen uses Shazam to recognise the song and how far in it is.</p>':'<p class="note">On the website, Listen picks a record from your shelf. In the NEHub iPhone app, it uses Shazam to really recognise the song.</p>'}`;
 }
+/* real recognition: the NEHub iPhone app gives the page window.NEHUB_NATIVE.recognize() (ShazamKit) */
+function canHear(){return !!(window.NEHUB_NATIVE&&window.NEHUB_NATIVE.canRecognize)}
+const normT=x=>String(x||'').toLowerCase().replace(/\(.*?\)|\[.*?\]|feat\..*$|[-–:].*remaster.*$/g,'').replace(/&/g,'and').replace(/[^a-z0-9]+/g,' ').trim();
+function sameArtist(a,b){a=normT(a);b=normT(b);return !!a&&!!b&&(a.includes(b)||b.includes(a))}
+function itLookup(id,cb){const k='nehubLk'+Date.now(),sc=document.createElement('script');
+  window[k]=d=>{delete window[k];sc.remove();const r=(d.results||[]).find(x=>x.collectionName);cb(r?{id:r.collectionId,t:r.collectionName,a:r.artistName,y:(r.releaseDate||'').slice(0,4),img:(r.artworkUrl100||'').replace('100x100bb','600x600bb')}:null)};
+  sc.onerror=()=>{sc.remove();cb(null)};sc.src='https://itunes.apple.com/lookup?id='+encodeURIComponent(id)+'&entity=album&callback='+k;document.head.appendChild(sc)}
+function playHit(r,t,pos,song){const owned=col.filter(x=>x.r===r);
+  if(owned.length>1&&pick[r]===undefined){det={s:'choose',r,t,pos,song};renderDet();return}
+  np={r,c:owned.length?(pick[r]??owned[0].c):0,t,pos,play:true,song};det={s:'matched'};renderNP()}
+function listenReal(){det={s:'listening',real:true};renderDet();
+  window.NEHUB_NATIVE.recognize(15).then(res=>{
+    if(!res||!res.matched){det={s:'nomatch'};renderDet();return}
+    const pos=Math.max(0,Math.round(res.predictedOffset||res.matchOffset||0)),T=normT(res.title);
+    // 1) a song on a record you own
+    for(const x of col){const rec=R(x.r);if(!rec||!sameArtist(rec.a,res.artist))continue;const t=rec.tr.findIndex(y=>normT(y[1])===T);if(t>=0){playHit(rec.id,t,pos);return}}
+    // 2) otherwise find its album, then look for that album on your shelf or as your chosen record
+    det={s:'heard',res};renderDet();
+    if(res.appleMusicID)itLookup(res.appleMusicID,alb=>{if(det.res!==res)return;
+      if(alb){const rec=recs.find(r=>sameArtist(r.a,alb.a)&&normT(r.t)===normT(alb.t)&&(col.some(x=>x.r===r.id)||(defRec&&defRec[0]===r.id)));
+        if(rec){const t=Math.max(0,rec.tr.findIndex(y=>normT(y[1])===T));playHit(rec.id,t,pos,rec.tr[t]&&normT(rec.tr[t][1])===T?undefined:res.title);return}}
+      det.alb=alb;renderDet()})})
+  .catch(e=>{det={s:'err',msg:String(e&&e.message||e)};renderDet()})}
 function pkRow(r,c,note){const rec=R(r),cp=rec.cp[c];return `<button data-pk="${esc(r)}:${c}">${disc(cp)}<span class="cvw">${cover(rec)}</span><span><b>${esc(rec.t)}</b><br><span class="mut sm">${esc(rec.a)} · ${esc(cp.v)}${note?' · '+note:''}</span></span></button>`}
 let itRes=[];
 function renderPick(){const q=($('rq')?.value||'').toLowerCase().trim(),m=r=>(r.t+' '+r.a).toLowerCase().includes(q);
@@ -613,6 +639,8 @@ function useVariant(v){const a=vAlb,id='u-it'+a.id+'-'+Date.now().toString(36);
   pruneSearch(id);recs.push({id,t:a.t,a:a.a,y:+a.y||'',lab:v.lab||'Not set',cat:v.cat||'Not set',img:a.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[{...v.cp,v:tc(v.cp.v)}]});
   setDefault(id,0)}
 $('detect').addEventListener('click',ev=>{
+  if(ev.target.closest('#lsn')&&canHear()){listenReal();return}
+  if(ev.target.closest('#find')&&det.alb){openVariants(det.alb);return}
   if(ev.target.closest('#lsn')){det={s:'listening'};renderDet();
     setTimeout(()=>{const ids=[...new Set(col.map(x=>x.r))].filter(i=>i!==np.r);const r=ids[Math.floor(Math.random()*ids.length)]||np.r;const t=Math.floor(Math.random()*R(r).tr.length);
       const owned=col.filter(x=>x.r===r);
@@ -621,7 +649,7 @@ $('detect').addEventListener('click',ev=>{
   if(ev.target.closest('#flip')){np.play=true;det={s:'matched'};renderNP()}
   if(ev.target.closest('#again')){np.t=0;np.pos=0;np.play=true;det={s:'matched'};renderNP()}
   const b=ev.target.closest('[data-c]');
-  if(b&&det.s==='choose'){const c=+b.dataset.c;pick[det.r]=c;store('pick',pick);np={r:det.r,c,t:det.t,pos:0,play:true};det={s:'matched'};renderNP()}
+  if(b&&det.s==='choose'){const c=+b.dataset.c;pick[det.r]=c;store('pick',pick);np={r:det.r,c,t:det.t,pos:det.pos||0,play:true,song:det.song};det={s:'matched'};renderNP()}
 });
 $('npPause').onclick=()=>{np.play=!np.play;renderNP()};
 function logPlay(){plays.unshift({r:np.r,c:np.c,at:Date.now()});plays=plays.slice(0,50);save();renderCol()}
