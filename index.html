@@ -30,7 +30,7 @@ header .wrap{display:flex;align-items:center;gap:16px;min-height:64px;flex-wrap:
 nav{display:flex;gap:4px;overflow-x:auto}
 nav a{flex:none;color:var(--mut);text-decoration:none;padding:10px 14px;border-radius:999px;font-weight:600}
 nav a[aria-current]{background:var(--ink);color:var(--bg)}
-main.wrap{padding-top:clamp(32px,4vw,56px);padding-bottom:64px}
+main.wrap{padding-top:clamp(32px,4vw,56px);padding-bottom:clamp(32px,4vw,56px)}
 .view{display:none}.view.on{display:block}
 .mut{color:var(--mut)}.sm{font-size:14px}
 .note{font-size:13px;color:var(--mut)}
@@ -370,9 +370,9 @@ const people=[
 let col=[];// a new account starts with an empty shelf
 const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem('nehub2-'+k));localStorage.setItem('nehub2-'+k,JSON.stringify(v))}catch(e){return null}};
 const pick=store('pick')||{};
-let plays=[],want=[],wantA=[],fol=[],myName='you',crates=[],got=[],seen=[],cr=-1,openRp=-1;
+let picked=[],plays=[],want=[],wantA=[],fol=[],myName='you',crates=[],got=[],seen=[],cr=-1,openRp=-1;
 let SK='state-guest';// this device's copy of the signed-in person's data
-const snap=()=>({recs:recs.filter(r=>r.id[0]==='u'),col,posts:posts.filter(p=>p.u==='you'||(p.rp||[]).some(r=>r.u==='you')||p.mine),plays,want,wantA,fol,myName,crates,got,seen,defRec,at:Date.now()});
+const snap=()=>({recs:recs.filter(r=>r.id[0]==='u'),col,posts:posts.filter(p=>p.u==='you'||(p.rp||[]).some(r=>r.u==='you')||p.mine),plays,want,wantA,picked,fol,myName,crates,got,seen,defRec,at:Date.now()});
 const save=()=>{store(SK,snap());checkBadges();renderBell();sync()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
@@ -753,7 +753,39 @@ function showRec(i){const x=col.find(y=>y.i===i);if(!x)return;const rec=R(x.r),c
   <div class="row" style="justify-content:space-between"><span class="mut sm" id="clTxt">Last cleaned: ${x.cl?ago(x.cl):'never'}</span><button data-clean="${x.i}">Cleaned it today</button></div>
   ${crates.length?`<div><h3 style="margin-bottom:8px">In crates</h3><div class="row">${crates.map((c,k)=>`<label class="chk"><input type="checkbox" data-crate="${k}" data-ci="${x.i}" ${c.ids.includes(x.i)?'checked':''}>${esc(c.n)}</label>`).join('')}</div></div>`:''}`)}
 $('grid').onclick=e=>{const b=e.target.closest('[data-i]');if(b)showRec(+b.dataset.i)};
-$('pickBtn').onclick=()=>{if(col.length)showRec(col[Math.floor(Math.random()*col.length)].i)};
+/* Pick for me: a new album you don't own, by an artist similar to the ones on your shelf (Deezer's related artists) */
+function dz(path){return new Promise((ok,no)=>{const cb='nehubDz'+Date.now()+Math.floor(Math.random()*1e4),sc=document.createElement('script'),tm=setTimeout(()=>{fin();no(new Error('timeout'))},10000);
+  const fin=()=>{clearTimeout(tm);delete window[cb];sc.remove()};window[cb]=d=>{fin();d&&d.error?no(new Error(d.error.message||'error')):ok(d)};
+  sc.onerror=()=>{fin();no(new Error('offline'))};sc.src='https://api.deezer.com'+path+(path.includes('?')?'&':'?')+'output=jsonp&callback='+cb;document.head.appendChild(sc)})}
+const nk=s=>normT(s||'').replace(/\b(deluxe|remaster(ed)?|edition|expanded|anniversary|version)\b/g,'').replace(/\s+/g,' ').trim();
+let pickBusy=false,lastPick=null;
+async function pickForMe(){if(pickBusy)return;
+  if(!col.length){openP(`<div class="top" style="margin:0"><h2>Pick for me</h2><button data-x>Close</button></div><p class="mut">Add a few records to your shelf first. Picks come from artists similar to the ones you own and play.</p>`);return}
+  pickBusy=true;openP(`<div class="top" style="margin:0"><h2>Pick for me</h2><button data-x>Close</button></div><p class="mut">Finding something new for you…</p>`);
+  try{const ownedA=new Set(col.map(x=>normT(R(x.r).a))),ownedT=new Set(col.map(x=>nk(R(x.r).t))),seenP=new Set((picked||[]).map(nk));
+    // seed artists: shelf artists, weighted by how often you play them
+    const w={};col.forEach(x=>{const a=R(x.r).a;w[a]=(w[a]||0)+1});plays.forEach(p=>{const r=R(p.r);if(r)w[r.a]=(w[r.a]||0)+2});
+    const seeds=Object.keys(w).sort((a,b)=>w[b]*Math.random()-w[a]*Math.random()).slice(0,3);
+    for(const seed of seeds){
+      const sa=await dz('/search/artist?limit=1&q='+encodeURIComponent(seed));const sid=sa.data&&sa.data[0]&&sa.data[0].id;if(!sid)continue;
+      const rel=((await dz('/artist/'+sid+'/related?limit=25')).data||[]).filter(a=>!ownedA.has(normT(a.name)));
+      for(const a of rel.sort(()=>Math.random()-.5).slice(0,4)){
+        const al=((await dz('/artist/'+a.id+'/albums?limit=40')).data||[]).filter(x=>x.record_type==='album'&&!ownedT.has(nk(x.title))&&!seenP.has(nk(a.name+' '+x.title)));
+        if(!al.length)continue;const x=al.sort((p,q)=>(q.fans||0)-(p.fans||0)).slice(0,6)[Math.floor(Math.random()*Math.min(6,al.length))];
+        lastPick={id:'dz'+x.id,t:x.title,a:a.name,y:(x.release_date||'').slice(0,4),img:x.cover_xl||x.cover_big||'',because:seed};
+        picked=(picked||[]).concat(a.name+' '+x.title).slice(-300);save();showPick();return}}
+    openP(`<div class="top" style="margin:0"><h2>Pick for me</h2><button data-x>Close</button></div><p class="mut">No new picks right now. Add more records or log some plays, then try again.</p>`)}
+  catch(e){openP(`<div class="top" style="margin:0"><h2>Pick for me</h2><button data-x>Close</button></div><p class="mut">Couldn’t reach the music catalogue just now. Check your connection and try again.</p>`)}
+  finally{pickBusy=false}}
+function showPick(){const a=lastPick,w=wantA.some(x=>x.id===a.id),rec={id:a.id,t:a.t,a:a.a,cv:['#2a221c','#ff5a36','#f6eee6'],img:a.img};
+  openP(`<div class="top" style="margin:0"><h2>Pick for me</h2><button data-x>Close</button></div>
+  <div style="display:grid;gap:14px;justify-items:center;text-align:center"><div style="width:min(240px,70vw)">${cover(rec)}</div>
+  <div><h3>${esc(a.t)}</h3><p class="mut">${esc(a.a)}${a.y?' · '+esc(a.y):''}</p><p class="sm mut">Because you have ${esc(a.because)} on your shelf</p></div>
+  <div class="row" style="justify-content:center"><button class="want" id="pkWant" aria-pressed="${w}">${w?'♥ Wanted':'♡ Want'}</button><button class="pri" id="pkBuy">Where to buy</button><button id="pkNext">Another pick</button></div></div>`)}
+$('panel').addEventListener('click',e=>{if(!lastPick)return;const id=e.target.id;
+  if(id==='pkBuy')openBuy(lastPick);else if(id==='pkNext')pickForMe();
+  else if(id==='pkWant'){const a=lastPick;wantA=wantA.some(x=>x.id===a.id)?wantA.filter(x=>x.id!==a.id):wantA.concat({id:a.id,t:a.t,a:a.a,y:a.y,img:a.img});save();renderShop();renderCol();showPick()}});
+$('pickBtn').onclick=pickForMe;
 $('panel').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const x=col.find(y=>y.i===+e.target.dataset.i);if(!x)return;x[k]=k==='paid'?(parseFloat(e.target.value)||0):e.target.value;save();renderCol()});
 $('panel').addEventListener('click',e=>{const rm=e.target.closest('[data-rm]');if(rm){if(rm.dataset.sure){col=col.filter(y=>y.i!==+rm.dataset.rm);save();renderCol();fillRec();renderShop();shut()}else{rm.dataset.sure=1;rm.textContent='Tap again to remove'}return}
   const p=e.target.closest('[data-play]');if(p){const x=col.find(y=>y.i===+p.dataset.play);np={idle:true,r:x.r,c:x.c,t:0,pos:0,play:true};det={s:'idle'};renderNP();shut();location.hash='now';toast('On the platter. Tap Listen to detect the song.')}});
@@ -974,11 +1006,11 @@ let AUTH=store('auth'),syncT=null,syncing=false,fb=null,fbUser=null;
 const POSTS0=JSON.stringify(posts.filter(p=>p.u!=='you'));
 function applyState(sv,name){
   for(let i=recs.length-1;i>=0;i--)if(recs[i].id[0]==='u')recs.splice(i,1);
-  col=[];posts=JSON.parse(POSTS0);plays=[];want=[];wantA=[];fol=[];myName=name||'you';crates=[];got=[];seen=[];defRec=null;cr=-1;
+  col=[];posts=JSON.parse(POSTS0);picked=[];plays=[];want=[];wantA=[];fol=[];myName=name||'you';crates=[];got=[];seen=[];defRec=null;cr=-1;
   if(sv){(sv.recs||[]).forEach(r=>{if(!R(r.id))recs.push(r)});col=(sv.col||[]).filter(x=>R(x.r));
     const mine=(sv.posts||[]).filter(p=>R(p.r));const others=posts;
     posts=mine.filter(p=>p.u==='you').concat(others.map(p=>mine.find(m=>m.u===p.u&&m.t===p.t)||p));
-    plays=sv.plays||[];want=sv.want||[];wantA=sv.wantA||[];fol=sv.fol||[];myName=sv.myName||myName;crates=sv.crates||[];got=sv.got||[];seen=sv.seen||[];defRec=sv.defRec||null}
+    plays=sv.plays||[];picked=sv.picked||[];want=sv.want||[];wantA=sv.wantA||[];fol=sv.fol||[];myName=sv.myName||myName;crates=sv.crates||[];got=sv.got||[];seen=sv.seen||[];defRec=sv.defRec||null}
   const d=defRec&&R(defRec[0])&&{r:defRec[0],c:defRec[1]}||col[0]||{r:'ts',c:0};np={idle:true,r:d.r,c:d.c,t:0,pos:0,play:true};det={s:'idle'}}
 const fbOn=()=>!!(FIREBASE&&FIREBASE.apiKey);
 async function fbLoad(){if(fb)return fb;
