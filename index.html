@@ -326,6 +326,7 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
     <p class="err sm" id="gErr" role="alert"></p>
     <button class="pri" id="gGo">Create account</button>
   </form>
+  <p class="sm" id="gGuestW" hidden><button id="gGuest" style="min-height:36px">Use NEHub on this device for now</button> <span class="mut">Your records save on this device until accounts are back.</span></p>
   <p class="sm"><span id="gAlt">Already have an account?</span> <button id="gSwap" style="min-height:36px">Sign in</button></p>
 </div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -949,13 +950,14 @@ function showGate(up,msg){gUp=up;$('gTitle').textContent=up?'Create your account
   $('gPw').autocomplete=up?'new-password':'current-password';$('gErr').textContent=msg||'';$('gate').classList.add('on');document.body.style.overflow='hidden'}
 function hideGate(){$('gate').classList.remove('on');document.body.style.overflow=''}
 $('gSwap').onclick=()=>showGate(!gUp);
+$('gGuest').onclick=()=>{SK='state-guest';applyState(store(SK));renderAll();hideGate();toast('Saving on this device only. Sign in from the account button once accounts are working.')};
 $('gForm').onsubmit=async e=>{e.preventDefault();const b=$('gGo');if(b.disabled)return;
   const email=$('gEmail').value.trim(),password=$('gPw').value,name=$('gName').value.trim();
   if(password.length<8){$('gErr').textContent='Use a password of at least 8 characters.';return}
   b.disabled=true;const was=b.textContent;b.textContent=gUp?'Creating…':'Signing in…';$('gErr').textContent='';
   try{const j=await api(gUp?'/auth/signup':'/auth/login',{method:'POST',body:JSON.stringify({email,password,name})});
     $('gPw').value='';hideGate();await startSession(j);if(gUp){store(SK,snap());pushNow();toast('Welcome to NEHub! Your shelf is ready for its first record.')}else toast('Signed in')}
-  catch(err){$('gErr').textContent=err.message}
+  catch(err){$('gErr').textContent=err.message;if(!err.status||err.status>=500||err.status===404)$('gGuestW').hidden=false}
   finally{b.disabled=false;b.textContent=was}};
 $('acct').onclick=()=>{if(!AUTH){showGate(false);return}
   openP(`<div class="top" style="margin:0"><h2>Your account</h2><button data-x>Close</button></div>
