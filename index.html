@@ -851,9 +851,37 @@ function lookup(raw){const q=String(raw).trim(),d=q.replace(/\D/g,'');
   let hit=bc[d]||(d.length===12&&bc['0'+d])||(d.length===13&&d[0]==='0'&&bc[d.slice(1)]);
   if(!hit){const rec=recs.find(r=>r.cat.toLowerCase()===q.toLowerCase());if(rec)hit=[rec.id,0]}
   const out=$('scanOut');if(!out)return;
-  if(!hit){out.innerHTML=`<div class="hit" style="grid-template-columns:1fr"><div><b>No match for "${esc(q)}".</b><p class="mut sm">The real app would search Discogs here. You can still add it by hand.</p><button style="margin-top:10px" id="toHand">Add by hand</button></div></div>`;return}
+  if(!hit){bcSearch(q,d);return}
   const [r,c]=hit,rec=R(r),cp=rec.cp[c],own=col.find(y=>y.r===r&&y.c===c);
   out.innerHTML=`<div class="hit">${disc(cp)}<div><p class="mut sm">Found it</p><h3>${esc(rec.t)}</h3><p class="mut sm">${esc(rec.a)} · ${rec.y} · ${esc(rec.cat)}</p><span class="pill" style="margin:6px 0"><i style="background:${cp.c[0]}"></i>${esc(cp.v)}</span><div class="row" style="margin-top:6px">${own?`<button data-open="${own.i}">Already on your shelf</button>`:`<button class="pri" data-add="${r}:${c}">Add to shelf</button>`}</div></div></div>`}
+// Any record: search Discogs (from this phone, NEHub app keys) and MusicBrainz by barcode or catalog number.
+async function dgApi(path,ms=10000){const get=u=>{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);
+    return fetch(u,{signal:ac.signal}).then(r=>{clearTimeout(tm);if(!r.ok)throw new Error(r.status);return r.json()},e=>{clearTimeout(tm);throw new Error(e&&e.name==='AbortError'?'timed out':'network')})};
+  const tok=dgTok(),k=tok?null:await dgKeys(),au=tok?'token='+encodeURIComponent(tok):k?'key='+encodeURIComponent(k.key)+'&secret='+encodeURIComponent(k.secret):'';
+  if(au){try{return await get('https://api.discogs.com'+path+(path.includes('?')?'&':'?')+au)}catch(e){if(e.message==='404')throw e}}
+  return get(DG_RELAY.replace(/\/$/,'')+'/dg'+path)}
+let bcHits=[];
+async function bcSearch(q,d){const out=$('scanOut');if(!out)return;out.innerHTML='<p class="mut">Searching Discogs and MusicBrainz…</p>';
+  const isCode=d.length>=8&&d.length===q.replace(/[\s-]/g,'').length,notes=[];
+  const dgQ=isCode?'barcode='+d:'catno='+encodeURIComponent(q);
+  const codes=isCode?[...new Set([d,d.length===12?'0'+d:d,d.length===13&&d[0]==='0'?d.slice(1):d])]:[];
+  const mbQ=isCode?codes.map(c=>'barcode:'+c).join(' OR '):'catno:"'+q.replace(/"/g,'')+'"';
+  const [dgR,mbR]=await Promise.all([
+    dgApi('/database/search?type=release&per_page=15&'+dgQ).then(r=>r.results||[]).catch(e=>{notes.push('Discogs: '+e.message);return []}),
+    fetch('https://musicbrainz.org/ws/2/release?fmt=json&limit=15&query='+encodeURIComponent(mbQ)).then(r=>r.ok?r.json():{}).then(r=>r.releases||[]).catch(()=>{notes.push('MusicBrainz: network');return []})]);
+  const hits=[];
+  for(const x of dgR){const [ar,...ti]=(x.title||'').split(' - ');const fmt=(x.format||[]).join(', ');if(fmt&&!/vinyl|lp|12"|7"/i.test(fmt))continue;
+    const col=dgColour(fmt),look=parseLook(col),n=+(fmt.match(/(\d+)\s*x\s*(?:lp|vinyl)/i)||[])[1]||1;
+    hits.push({src:'Discogs',t:(ti.join(' - ')||x.title||'').trim(),a:(ar||'').replace(/\s*\(\d+\)$/,'').replace(/\*$/,'').trim(),y:x.year||'',lab:(x.label||[])[0]||'',cat:x.catno||'',country:x.country||'',img:x.cover_image&&!/spacer/.test(x.cover_image)?x.cover_image:'',
+      cp:{v:tc(col)||'Black',fx:look.fx,c:col?look.c:['#111111'],clear:look.clear,l:'#e9e9e9',w:n>1?n+'LP':'LP',ed:'Listed on Discogs'}})}
+  for(const r of mbR){if((r.score||0)<90)continue;const med=(r.media||[]).map(m=>m.format||'').join(', ');if(med&&!/vinyl/i.test(med))continue;
+    const dis=(r.disambiguation||'').trim(),look=parseLook(dis),li=(r['label-info']||[])[0]||{};
+    const h={src:'MusicBrainz',t:r.title||'',a:(r['artist-credit']||[]).map(c=>(c.name||'')+(c.joinphrase||'')).join('').trim(),y:(r.date||'').slice(0,4),lab:(li.label||{}).name||'',cat:li['catalog-number']||'',country:r.country||'',img:'https://coverartarchive.org/release/'+r.id+'/front-500',
+      cp:{v:tc(dis)||'Black',fx:look.fx,c:dis?look.c:['#111111'],clear:look.clear,l:'#e9e9e9',w:(r.media||[]).length>1?r.media.length+'LP':'LP',ed:dis?'Listed on MusicBrainz':'Standard pressing'}};
+    if(!hits.some(o=>o.t.toLowerCase()===h.t.toLowerCase()&&(o.cat||'').toLowerCase()===(h.cat||'').toLowerCase()))hits.push(h)}
+  bcHits=hits.slice(0,8);if(!$('scanOut'))return;
+  if(!bcHits.length){out.innerHTML=`<div class="hit" style="grid-template-columns:1fr"><div><b>No match for "${esc(q)}".</b><p class="mut sm">Neither Discogs nor MusicBrainz lists a vinyl record with that ${isCode?'barcode':'catalog number'}. Check the digits, try the catalog number on the spine, or add it by hand.${notes.length?' ('+esc(notes.join('; '))+')':''}</p><button style="margin-top:10px" id="toHand">Add by hand</button></div></div>`;return}
+  out.innerHTML=`<p class="mut sm">${bcHits.length>1?'Pick your pressing':'Found it'}</p>`+bcHits.map((h,i)=>`<div class="hit">${disc(h.cp)}<div><h3>${esc(h.t)}</h3><p class="mut sm">${[h.a,h.y,h.country,h.lab,h.cat].filter(Boolean).map(esc).join(' · ')}</p><span class="pill" style="margin:6px 0"><i style="background:${h.cp.c[0]}"></i>${esc(h.cp.v)}</span><p class="mut sm">From ${h.src}</p><div class="row" style="margin-top:6px"><button class="pri" data-bc="${i}">Add to shelf</button></div></div></div>`).join('')+(notes.length?`<p class="mut sm">${esc(notes.join('; '))}</p>`:'')}
 $('scanBtn').onclick=()=>{
   const can=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.BarcodeDetector);
   openP(`<div class="top" style="margin:0"><h2>Scan a barcode</h2><button data-x>Close</button></div>
@@ -864,6 +892,9 @@ $('scanBtn').onclick=()=>{
 $('panel').addEventListener('submit',e=>{if(e.target.id!=='scanF')return;e.preventDefault();lookup($('scanIn').value)});
 $('panel').addEventListener('click',async e=>{
   const t=e.target.closest('[data-try]');if(t){$('scanIn').value=t.dataset.try;lookup(t.dataset.try);return}
+  const bh=e.target.closest('[data-bc]');if(bh){const h=bcHits[+bh.dataset.bc];if(!h)return;const id='u-bc'+Date.now().toString(36);
+    recs.push({id,t:h.t,a:h.a,y:+h.y||'',lab:h.lab||'Not set',cat:h.cat||'Not set',img:h.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[h.cp]});
+    const i=Date.now();col.push({r:id,c:0,i,sc:1});save();renderCol();fillRec();renderShop();renderFriends();bh.outerHTML=`<button data-open="${i}">Added. Open it</button>`;return}
   const a=e.target.closest('[data-add]');if(a){const [r,c]=a.dataset.add.split(':');const i=Date.now();col.push({r,c:+c,i,sc:1});save();renderCol();fillRec();renderShop();renderFriends();a.outerHTML=`<button data-open="${i}">Added. Open it</button>`;return}
   const o=e.target.closest('[data-open]');if(o){stopCam();showRec(+o.dataset.open);return}
   if(e.target.closest('#toHand')){stopCam();shut();$('addBtn').click();return}
