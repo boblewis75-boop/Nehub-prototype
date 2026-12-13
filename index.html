@@ -179,6 +179,21 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
 .setup{display:grid;gap:24px;background:var(--s1);border:1px solid var(--ln);border-radius:18px;padding:clamp(16px,3vw,28px);margin:16px 0 clamp(28px,4vw,48px)}
 @media(min-width:860px){.setup{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}}
 #crates button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+/* collection tab: everything centred */
+#v-collection{text-align:center}
+#v-collection .top{flex-direction:column;align-items:center;justify-content:center}
+#v-collection .row,#v-collection .stats,#v-collection .tools,#v-collection .chips{justify-content:center}
+#v-collection .stats>div{min-width:84px}
+#v-collection .two{justify-items:center}
+#v-collection .hist li:first-child{margin-left:auto}#v-collection .hist li:last-child{margin-right:auto}
+#v-collection .hist svg{margin:0 auto 6px}
+#v-collection .bars{width:min(420px,100%);margin-left:auto;margin-right:auto;text-align:left}
+#v-collection .badges{justify-content:center;grid-template-columns:repeat(auto-fit,minmax(130px,160px))}
+#v-collection .badges div{grid-template-columns:1fr;justify-items:center;text-align:center}
+#v-collection .tools{max-width:760px;margin-left:auto;margin-right:auto}
+#v-collection .grid{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start}#v-collection .grid>.card{width:min(190px,calc(50% - 10px))}
+#v-collection .grid .empty{width:100%;max-width:460px}
+#v-collection .card{text-align:center}#v-collection .card .pill{margin-left:auto;margin-right:auto}
 @media(max-width:700px){.bell,.acct{order:1}nav{order:2;width:100%}}
 .chain{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .chain b{background:var(--s2);border:1px solid var(--ln);border-radius:12px;padding:12px 14px}
