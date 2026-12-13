@@ -922,7 +922,7 @@ $('su1').onchange=renderSetup;$('su2').onchange=renderSetup;
 
 /* accounts: sign in with Google or email through Firebase; each person's data is saved to their account (Firestore users/{uid}) */
 // Paste the Firebase web config here (it's meant to be public; the database rules keep each person's data private).
-const FIREBASE={};
+const FIREBASE={apiKey:"AIzaSyDdYvtxrfaAPzcYMFF7b854U0W5ArZZvuY",authDomain:"nehub-ddb96.firebaseapp.com",projectId:"nehub-ddb96",storageBucket:"nehub-ddb96.firebasestorage.app",messagingSenderId:"382246526484",appId:"1:382246526484:web:1caa0cb8fde89635fe9101"};
 const FB_SDK='https://www.gstatic.com/firebasejs/13.5.0/';
 let AUTH=store('auth'),syncT=null,syncing=false,fb=null,fbUser=null;
 const POSTS0=JSON.stringify(posts.filter(p=>p.u!=='you'));
