@@ -34,7 +34,7 @@ export default {
     const dg = (path) => discogs(path, token);
 
     if (url.pathname === '/health') {
-      const out = { tokenSet: !!token, discogsStatus: null, tokenWorks: false };
+      const out = { keysSet: !!(env.DISCOGS_KEY && env.DISCOGS_SECRET), tokenSet: !!token, discogsStatus: null, tokenWorks: false };
       if (token) {
         try {
           const r = await fetch('https://api.discogs.com/oauth/identity', { headers: headers(token) });
@@ -44,6 +44,15 @@ export default {
         } catch (e) { out.discogsStatus = 'unreachable'; }
       }
       return json(out);
+    }
+    // Discogs limits by IP, and Cloudflare's shared IPs are always used up, so the app asks Discogs straight
+    // from each person's phone (their own 60 a minute) with NEHub's Discogs app keys. Only the NEHub site gets them.
+    if (url.pathname === '/keys') {
+      const origin = req.headers.get('Origin') || '';
+      if (origin && !/^https:\/\/boblewis75-boop\.github\.io$/i.test(origin)) return json({ error: 'not allowed' }, 403);
+      const key = (env.DISCOGS_KEY || '').trim(), secret = (env.DISCOGS_SECRET || '').trim();
+      if (!key || !secret) return json({ error: 'DISCOGS_KEY and DISCOGS_SECRET are not set' }, 503);
+      return json({ key, secret }, 200, 3600);
     }
     if (url.pathname.startsWith('/dg/')) return passThrough(url, token, req);
     if (url.pathname !== '/variants' && url.pathname !== '/master') return json({ error: 'not found' }, 404);
