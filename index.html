@@ -261,7 +261,7 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
     <h3>Badges</h3><div class="badges" id="badges"></div>
     <div class="tools">
       <input id="q" type="search" placeholder="Search title, artist or variant" aria-label="Search collection">
-      <select id="sort" aria-label="Sort"><option value="add">Recently added</option><option value="a">Artist A–Z</option><option value="y">Year</option></select><button id="expBtn">Copy as list</button>
+      <button id="filtBtn">Filters</button><select id="sort" aria-label="Sort"><option value="add">Recently added</option><option value="old">Oldest added</option><option value="a">Artist A–Z</option><option value="t">Title A–Z</option><option value="y">Year, oldest first</option><option value="yn">Year, newest first</option><option value="pm">Most played</option><option value="pl">Least played</option><option value="g">Best grade first</option></select><button id="expBtn">Copy as list</button>
     </div>
     <div class="chips" id="chips" style="margin-bottom:14px"></div>
     <div class="row" id="crates" style="margin-bottom:24px"></div>
@@ -731,19 +731,45 @@ let filt='All';
 const fxs=['All','Coloured','Black','Splatter','Translucent','Marble','Split colour','Swirl','Picture disc'];
 function match(x){const cp=R(x.r).cp[x.c];
   if(filt==='All')return true;if(filt==='Needs a clean')return !x.cl||Date.now()-x.cl>2592e6;if(filt==='Black')return cp.fx==='solid'&&cp.c[0]<'#33';if(filt==='Coloured')return !(cp.fx==='solid'&&cp.c[0]<'#33');return fxName[cp.fx]===filt}
+/* more filters (they combine with the finish chips, crates and search) */
+let colF={a:'',d:'',p:'',w:'',ed:'',g:'',pl:''};
+const playN=x=>plays.filter(p=>p.r===x.r&&p.c===x.c).length;
+const decOf=x=>{const y=+R(x.r).y;return y?Math.floor(y/10)*10+'s':''};
+const sizeOf=x=>{const w=(R(x.r).cp[x.c].w||'')+' '+(R(x.r).cp[x.c].v||'');return /\b7"|7-inch|7 inch/i.test(w)?'7"':/\b10"|10-inch/i.test(w)?'10"':/\b(2|double)\s?-?LP|2xLP/i.test(w)?'Double LP':/\b(3|4|triple)\s?-?LP|box/i.test(w)?'3+ LP / box':'Single LP'};
+const edOf=x=>{const e=(R(x.r).cp[x.c].ed||'')+' '+(R(x.r).cp[x.c].v||'');return /\bof\s+\d|numbered|#\d/i.test(e)?'Numbered':/exclusive/i.test(e)?'Store exclusive':/limited|ltd|rsd|record store day/i.test(e)?'Limited':'Standard'};
+function colFMatch(x){const f=colF;
+  if(f.a&&R(x.r).a!==f.a)return false;if(f.d&&decOf(x)!==f.d)return false;
+  if(f.p){const pl=placeOf(x.i);if(f.p==='none'?pl:(!pl||String(crates.indexOf(pl))!==f.p))return false}
+  if(f.w&&sizeOf(x)!==f.w)return false;if(f.ed&&edOf(x)!==f.ed)return false;
+  if(f.g&&(f.g==='none'?x.gm:x.gm!==f.g))return false;
+  if(f.pl==='never'&&playN(x))return false;if(f.pl==='played'&&!playN(x))return false;return true}
+const colFN=()=>Object.values(colF).filter(Boolean).length;
+function openFilters(){const uniq=a=>[...new Set(a.filter(Boolean))].sort();
+  const sel=(k,lab,opts)=>`<label>${lab}<select data-cf="${k}"><option value="">Any</option>${opts.map(([v,t])=>`<option value="${esc(v)}" ${colF[k]===String(v)?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+  openP(`<div class="top" style="margin:0"><h2>Filter your records</h2><button data-x>Done</button></div>
+  <div class="mine">${sel('a','Artist',uniq(col.map(x=>R(x.r).a)).map(a=>[a,a]))}${sel('d','Decade',uniq(col.map(decOf)).map(d=>[d,d]))}
+  ${sel('p','Crate or shelf',[['none','Not in a crate or shelf']].concat(crates.map((c,k)=>[String(k),(c.t==='shelf'?'Shelf · ':'Crate · ')+c.n])))}
+  ${sel('w','Size',['Single LP','Double LP','3+ LP / box','10"','7"'].map(v=>[v,v]))}${sel('ed','Edition',['Numbered','Limited','Store exclusive','Standard'].map(v=>[v,v]))}
+  ${sel('g','Record grade',[['none','Not graded']].concat(grades.map(g=>[g,g])))}${sel('pl','Plays',[['played','Played at least once'],['never','Never played']])}</div>
+  <p class="mut sm" id="cfCount"></p><div class="row"><button id="cfClear">Clear filters</button><button class="pri" data-x>Show records</button></div>`);cfCount()}
+function cfCount(){const el=$('cfCount');if(el){const n=col.filter(x=>colFMatch(x)).length;el.textContent=n+' of '+col.length+' records match'}}
+$('filtBtn').onclick=openFilters;
+$('panel').addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.cf;if(!k)return;colF[k]=e.target.value;cfCount();renderCol()});
+$('panel').addEventListener('click',e=>{if(e.target.id==='cfClear'){colF={a:'',d:'',p:'',w:'',ed:'',g:'',pl:''};renderCol();openFilters()}});
 function renderCol(){
-  const q=$('q').value.toLowerCase();
-  let l=col.filter(x=>{const rec=R(x.r),cp=rec.cp[x.c];return match(x)&&(cr<0||(crates[cr]&&crates[cr].ids.includes(x.i)))&&(rec.t+' '+rec.a+' '+cp.v).toLowerCase().includes(q)});
-  const s=$('sort').value;
-  if(s==='a')l.sort((a,b)=>R(a.r).a.localeCompare(R(b.r).a));else if(s==='y')l.sort((a,b)=>R(a.r).y-R(b.r).y);else l.sort((a,b)=>b.i-a.i);
-  $('grid').innerHTML=l.length?l.map(x=>{const rec=R(x.r),cp=rec.cp[x.c];return `<button class="card" data-i="${x.i}"><div class="sleeve"><div class="dk">${disc(cp)}</div><div class="cv">${cover(rec)}</div></div><h3>${esc(rec.t)}</h3><p class="mut sm">${esc(rec.a)} · ${rec.y}</p><span class="pill" style="margin-top:6px"><i style="background:${cp.c[0]}"></i>${esc(cp.v)}</span></button>`}).join(''):`<div class="empty">${col.length?'No records match. Try another filter.':'Your shelf is empty. Scan a barcode or tap Add by hand to put your first record on it.'}</div>`;
+  const q=$('q').value.toLowerCase();const n=colFN();$('filtBtn').textContent=n?'Filters ('+n+')':'Filters';$('filtBtn').classList.toggle('pri',!!n);
+  let l=col.filter(x=>{const rec=R(x.r),cp=rec.cp[x.c];return match(x)&&colFMatch(x)&&(cr<0||(crates[cr]&&crates[cr].ids.includes(x.i)))&&(rec.t+' '+rec.a+' '+cp.v).toLowerCase().includes(q)});
+  const s=$('sort').value,gi=g=>{const k=grades.indexOf(g);return k<0?99:k};
+  if(s==='a')l.sort((a,b)=>R(a.r).a.localeCompare(R(b.r).a));else if(s==='t')l.sort((a,b)=>R(a.r).t.localeCompare(R(b.r).t));else if(s==='y')l.sort((a,b)=>R(a.r).y-R(b.r).y);else if(s==='yn')l.sort((a,b)=>R(b.r).y-R(a.r).y);
+  else if(s==='pm')l.sort((a,b)=>playN(b)-playN(a));else if(s==='pl')l.sort((a,b)=>playN(a)-playN(b));else if(s==='g')l.sort((a,b)=>gi(a.gm)-gi(b.gm));else if(s==='old')l.sort((a,b)=>a.i-b.i);else l.sort((a,b)=>b.i-a.i);
+  $('grid').innerHTML=l.length?l.map(x=>{const rec=R(x.r),cp=rec.cp[x.c];return `<button class="card" data-i="${x.i}"><div class="sleeve"><div class="dk">${disc(cp)}</div><div class="cv">${cover(rec)}</div></div><h3>${esc(rec.t)}</h3><p class="mut sm">${esc(rec.a)} · ${rec.y}</p><span class="pill" style="margin-top:6px"><i style="background:${cp.c[0]}"></i>${esc(cp.v)}</span>${placeOf(x.i)?`<p class="sm mut" style="margin-top:6px">📍 ${placeName(placeOf(x.i))}</p>`:''}</button>`}).join(''):`<div class="empty">${col.length?'No records match. Try another filter.':'Your shelf is empty. Scan a barcode or tap Add by hand to put your first record on it.'}</div>`;
   const colored=col.filter(x=>!(R(x.r).cp[x.c].fx==='solid'&&R(x.r).cp[x.c].c[0]<'#33')).length;
   $('stats').innerHTML=`<div><b>${col.length}</b><span class="mut sm">records</span></div><div><b>${new Set(col.map(x=>R(x.r).a)).size}</b><span class="mut sm">artists</span></div><div><b>${colored}</b><span class="mut sm">coloured variants</span></div><div><b>${col.filter(x=>/of/.test(R(x.r).cp[x.c].ed)).length}</b><span class="mut sm">numbered editions</span></div><div><b>${plays.length}</b><span class="mut sm">plays logged</span></div><div><b>${want.length}</b><span class="mut sm">on wantlist</span></div>`;
   const cnt={};plays.forEach(p=>{if(R(p.r))cnt[p.r]=(cnt[p.r]||0)+1});const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5),mx=top.length?top[0][1]:1;
   $('most').innerHTML=top.length?top.map(([r,n])=>`<div><span>${esc(R(r).t)}</span><i style="width:${n/mx*100}%"></i><b>${n}</b></div>`).join(''):'<p class="mut sm">Plays you log show up here.</p>';
   const ph=plays.filter(p=>R(p.r)&&R(p.r).cp[p.c]).slice(0,8);
   $('hist').innerHTML=ph.length?ph.map(p=>{const rec=R(p.r);return `<li>${disc(rec.cp[p.c])}<b>${esc(rec.t)}</b><br><span class="mut">${ago(p.at)}</span></li>`}).join(''):'<li class="mut" style="width:auto">Nothing yet. Finish a record or tap Log this play.</li>';
-  $('crates').innerHTML=`<span class="mut sm">Crates</span>`+crates.map((c,k)=>`<button aria-pressed="${k===cr}" data-cr="${k}" style="min-height:40px">${esc(c.n)} · ${c.ids.filter(i=>col.some(x=>x.i===i)).length}</button>`).join('')+`<form id="crateF" class="row"><input id="crateN" placeholder="New crate" style="width:160px;min-height:40px" maxlength="30"><button style="min-height:40px">Create</button></form>`;
+  $('crates').innerHTML=`<span class="mut sm">Crates & shelves</span>`+crates.map((c,k)=>`<button aria-pressed="${k===cr}" data-cr="${k}" style="min-height:40px">${placeName(c)} · ${c.ids.filter(i=>col.some(x=>x.i===i)).length}</button>`).join('')+`<form id="crateF" class="row" style="justify-content:center"><select id="crateT" aria-label="Crate or shelf" style="width:auto;min-height:40px"><option value="crate">Crate</option><option value="shelf">Shelf</option></select><input id="crateN" placeholder="Name, e.g. Living room" style="width:190px;min-height:40px" maxlength="30" aria-label="Crate or shelf name"><button style="min-height:40px">Add</button></form>`;
   renderBadges();
   $('chips').innerHTML=fxs.map(f=>`<button aria-pressed="${f===filt}" data-f="${f}">${f}</button>`).join('');
 }
@@ -763,7 +789,7 @@ function showRec(i){const x=col.find(y=>y.i===i);if(!x)return;const rec=R(x.r),c
   <h3>Your copy</h3><div class="mine">${gsel(x,'gm','Record grade')}${gsel(x,'gs','Sleeve grade')}<label>Paid ($)<input type="number" inputmode="decimal" min="0" step="0.01" data-k="paid" data-i="${x.i}" value="${x.paid||''}"></label><label>Bought from<input data-k="from" data-i="${x.i}" value="${esc(x.from||'')}" placeholder="Shop or friend"></label></div>
   <label>Notes<textarea rows="2" data-k="note" data-i="${x.i}" placeholder="Signed copy, small seam split…">${esc(x.note||'')}</textarea></label>
   <div class="row" style="justify-content:space-between"><span class="mut sm" id="clTxt">Last cleaned: ${x.cl?ago(x.cl):'never'}</span><button data-clean="${x.i}">Cleaned it today</button></div>
-  ${crates.length?`<div><h3 style="margin-bottom:8px">In crates</h3><div class="row">${crates.map((c,k)=>`<label class="chk"><input type="checkbox" data-crate="${k}" data-ci="${x.i}" ${c.ids.includes(x.i)?'checked':''}>${esc(c.n)}</label>`).join('')}</div></div>`:''}`)}
+  <div><h3 style="margin-bottom:8px">Where it's kept</h3>${crates.length?`<select data-place="${x.i}" aria-label="Crate or shelf" style="width:auto">${'<option value="-1">Not set</option>'+crates.map((c,k)=>`<option value="${k}" ${c.ids.includes(x.i)?'selected':''}>${placeName(c)}</option>`).join('')}</select>`:'<p class="mut sm">Add a crate or shelf on your Collection page, then pick it here.</p>'}</div>`)}
 $('grid').onclick=e=>{const b=e.target.closest('[data-i]');if(b)showRec(+b.dataset.i)};
 // Picture discs: pick the Discogs photo that shows the disc itself (or the album cover), drawn onto the platter.
 let picImgs=[];
@@ -1053,8 +1079,11 @@ $('bell').onclick=()=>{const n=notes();openP(`<div class="top" style="margin:0">
 
 /* crates */
 $('crates').addEventListener('click',e=>{const b=e.target.closest('[data-cr]');if(b){cr=cr===+b.dataset.cr?-1:+b.dataset.cr;renderCol()}});
-$('crates').addEventListener('submit',e=>{e.preventDefault();const n=$('crateN').value.trim();if(!n)return;crates.push({n,ids:[]});cr=crates.length-1;save();renderCol();toast('Crate made. Open a record to add it.')});
-$('panel').addEventListener('change',e=>{const c=e.target.closest('[data-crate]');if(!c)return;const cc=crates[+c.dataset.crate],i=+c.dataset.ci;cc.ids=c.checked?cc.ids.concat(i):cc.ids.filter(y=>y!==i);save();renderCol()});
+function placeName(c){return (c.t==='shelf'?'Shelf':'Crate')+' · '+esc(c.n)}
+function placeOf(i){return crates.find(c=>c.ids.includes(i))}
+$('crates').addEventListener('submit',e=>{e.preventDefault();const n=$('crateN').value.trim(),t=$('crateT').value;if(!n)return;crates.push({n,t,ids:[]});save();renderCol();toast((t==='shelf'?'Shelf':'Crate')+' added. Open a record and set Where it’s kept.')});
+$('panel').addEventListener('change',e=>{const c=e.target.closest('[data-place]');if(!c)return;const i=+c.dataset.place,k=+c.value;
+  crates.forEach(cc=>cc.ids=cc.ids.filter(y=>y!==i));if(k>=0)crates[k].ids.push(i);save();renderCol();toast(k>=0?'Kept in '+(crates[k].t==='shelf'?'shelf ':'crate ')+crates[k].n:'Location cleared')});
 $('panel').addEventListener('click',e=>{const c=e.target.closest('[data-clean]');if(c){const x=col.find(y=>y.i===+c.dataset.clean);x.cl=Date.now();save();renderCol();$('clTxt').textContent='Last cleaned: just now';c.textContent='Cleaned ✓'}
   const cp=e.target.closest('[data-copy]');if(cp){const ta=$('cpTxt');copyText(ta.value,()=>{ta.select()})}});
 
