@@ -421,9 +421,10 @@ function disc(cp,spin){
   else if(fx==='picture'&&cp.pic){const z=cp.pz||1,w=200*z,o=(200-w)/2;
     body=`<rect width="200" height="200" fill="#1a1a1a"/><image href="${esc(cp.pic)}" x="${o}" y="${o}" width="${w}" height="${w}" preserveAspectRatio="xMidYMid slice"/>`}
   else if(fx==='picture'){
+    defs+=`<pattern id="${u}ph" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="12" fill="#fff" fill-opacity=".08"/></pattern>`;
     body=`<circle cx="100" cy="100" r="98" fill="${c[0]}"/>`;
     for(let i=0;i<6;i++)body+=`<ellipse cx="${30+r()*140}" cy="${30+r()*140}" rx="${18+r()*22}" ry="${10+r()*10}" fill="${C(2)}" fill-opacity=".85"/>`;
-    body+=`<path d="M40 150 h120 v-40 a60 60 0 0 0 -120 0z" fill="${C(1)}" fill-opacity=".9"/>`;
+    body+=`<path d="M40 150 h120 v-40 a60 60 0 0 0 -120 0z" fill="${C(1)}" fill-opacity=".9"/><rect width="200" height="200" fill="url(#${u}ph)"/><text x="100" y="160" text-anchor="middle" font-family="Archivo,sans-serif" font-size="11" font-weight="600" fill="#fff" fill-opacity=".85">PLACEHOLDER</text>`;
   }
   else body=baseFill(base);
   const pic=fx==='picture'&&cp.pic;let gr='';const gc=pic?'rgba(255,255,255,.05)':clear?'rgba(0,0,0,.22)':dark(base)&&fx==='solid'?'rgba(255,255,255,.07)':'rgba(0,0,0,.13)';
@@ -500,6 +501,8 @@ function renderDet(){
     <div class="row" style="justify-content:space-between"><span class="sm mut">Default record: <b style="color:var(--ink)">${esc(R(np.r).t)}</b></span><button id="pickRec">Change record</button></div>
     ${canHear()?'<p class="note">Listen uses Shazam to recognise the song and how far in it is.</p>':'<p class="note">On the website, Listen picks a record from your shelf. In the NEHub iPhone app, it uses Shazam to really recognise the song.</p>'}`;
   else e.innerHTML=`<div class="listen"><div class="pulse"></div><div style="flex:1"><b>${det.s==='matched'?'Matched to your copy':'Detected from your speakers'}</b><p class="mut sm">Showing ${esc(R(np.r).cp[np.c].v)} from your shelf.</p></div><button class="pri" id="lsn">Listen</button></div>${canHear()?'<p class="note">Listen uses Shazam to recognise the song and how far in it is.</p>':'<p class="note">On the website, Listen picks a record from your shelf. In the NEHub iPhone app, it uses Shazam to really recognise the song.</p>'}`;
+  // Changing the record always works, whatever Listen is doing.
+  if(!e.querySelector('#pickRec'))e.insertAdjacentHTML('beforeend',`<div class="row" style="justify-content:space-between;margin-top:10px"><span class="sm mut">On the turntable: <b style="color:var(--ink)">${esc((R(np.r)||{}).t||'')}</b></span><button id="pickRec">Change record</button></div>`);
 }
 /* real recognition: the NEHub iPhone app gives the page window.NEHUB_NATIVE.recognize() (ShazamKit) */
 function canHear(){return !!(window.NEHUB_NATIVE&&window.NEHUB_NATIVE.canRecognize)}
@@ -695,12 +698,14 @@ function openVariants(a){vAlb=a;vList=[];
     .catch(e=>{dbg.push('script error: '+(e&&e.message||e));if(!dgRows.length)fail();else{const el=el0();if(el)el.insertAdjacentHTML('beforeend',dbgHtml())}})}
 function pruneSearch(keep){for(let i=recs.length-1;i>=0;i--){const r=recs[i];if(r.id.slice(0,4)==='u-it'&&r.id!==keep&&!col.some(x=>x.r===r.id))recs.splice(i,1)}}
 function useVariant(v){const a=vAlb,id='u-it'+a.id+'-'+Date.now().toString(36);
-  pruneSearch(id);recs.push({id,t:a.t,a:a.a,y:+a.y||'',lab:v.lab||'Not set',cat:v.cat||'Not set',img:a.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[{...v.cp,v:tc(v.cp.v),...(v.dgid?{dg:v.dgid}:{}),...(v.cp.fx==='picture'&&a.img?{pic:a.img}:{})}]});
+  pruneSearch(id);recs.push({id,t:a.t,a:a.a,y:+a.y||'',lab:v.lab||'Not set',cat:v.cat||'Not set',img:a.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[{...v.cp,v:tc(v.cp.v),...(v.dgid?{dg:v.dgid}:{})}]});
+  if(v.cp.fx==='picture')autoPic(R(id),0);
   setDefault(id,0)}
 $('detect').addEventListener('click',ev=>{
   if(ev.target.closest('#lsn')&&canHear()){listenReal();return}
   if(ev.target.closest('#find')&&det.alb){openVariants(det.alb);return}
-  if(ev.target.closest('#lsn')){det={s:'listening'};renderDet();
+  if(ev.target.closest('#lsn')){toast('Listen is intentionally disabled for now.');return}
+  if(false){det={s:'listening'};renderDet();
     setTimeout(()=>{const ids=[...new Set(col.map(x=>x.r))].filter(i=>i!==np.r);const r=ids[Math.floor(Math.random()*ids.length)]||np.r;const t=Math.floor(Math.random()*R(r).tr.length);
       const owned=col.filter(x=>x.r===r);
       if(owned.length>1&&pick[r]===undefined){det={s:'choose',r,t};renderDet()}
@@ -749,7 +754,7 @@ function showRec(i){const x=col.find(y=>y.i===i);if(!x)return;const rec=R(x.r),c
   openP(`<div class="top" style="margin:0"><div><p class="mut sm">${esc(rec.a)}</p><h2>${esc(rec.t)}</h2></div><button data-x>Close</button></div>
   <div class="dgrid"><div>${disc(cp)}</div><div style="display:grid;gap:16px;align-content:start"><div class="cv" style="width:120px;border-radius:6px;overflow:hidden">${cover(rec)}</div>
   <dl><dt>Variant</dt><dd>${esc(cp.v)}</dd><dt>Finish</dt><dd>${fxName[cp.fx]}</dd><dt>Weight</dt><dd>${esc(cp.w)}</dd><dt>Edition</dt><dd>${esc(cp.ed)}</dd><dt>Label</dt><dd>${esc(rec.lab)}</dd><dt>Cat no.</dt><dd>${esc(cp.cat||rec.cat)}</dd><dt>Year</dt><dd>${rec.y}</dd>${code?`<dt>Barcode</dt><dd>${code}</dd>`:''}</dl>
-  <div class="row"><button class="pri" data-play="${x.i}">Put it on</button><button data-rm="${x.i}">Remove from shelf</button>${cp.fx==='picture'?`<button data-picp="${x.i}">Choose the disc photo</button>`:''}</div><div id="picPick"></div></div></div>
+  <div class="row"><button class="pri" data-play="${x.i}">Put it on</button><button data-rm="${x.i}">Remove from shelf</button>${cp.fx==='picture'?`<button data-picp="${x.i}">Choose the disc photo</button>`:''}</div>${cp.fx==='picture'&&!cp.pic?`<p class="mut sm">${cp.picTried?'Placeholder: no photo of this picture disc was found on Discogs. Tap “Choose the disc photo” to pick one.':'Looking for a photo of this picture disc…'}</p>`:''}<div id="picPick"></div></div></div>
   <h3>Your copy</h3><div class="mine">${gsel(x,'gm','Record grade')}${gsel(x,'gs','Sleeve grade')}<label>Paid ($)<input type="number" inputmode="decimal" min="0" step="0.01" data-k="paid" data-i="${x.i}" value="${x.paid||''}"></label><label>Bought from<input data-k="from" data-i="${x.i}" value="${esc(x.from||'')}" placeholder="Shop or friend"></label></div>
   <label>Notes<textarea rows="2" data-k="note" data-i="${x.i}" placeholder="Signed copy, small seam split…">${esc(x.note||'')}</textarea></label>
   <div class="row" style="justify-content:space-between"><span class="mut sm" id="clTxt">Last cleaned: ${x.cl?ago(x.cl):'never'}</span><button data-clean="${x.i}">Cleaned it today</button></div>
@@ -757,16 +762,39 @@ function showRec(i){const x=col.find(y=>y.i===i);if(!x)return;const rec=R(x.r),c
 $('grid').onclick=e=>{const b=e.target.closest('[data-i]');if(b)showRec(+b.dataset.i)};
 // Picture discs: pick the Discogs photo that shows the disc itself (or the album cover), drawn onto the platter.
 let picImgs=[];
+// Find the photo that shows the picture disc itself: load each Discogs photo small and score how "round" it is
+// (a disc on a plain background: even corners that differ from the ring of the disc). Also measures the disc's size to zoom it.
+function loadPx(url){const RL=DG_RELAY.replace(/\/$/,'');const tryOne=src=>new Promise((ok,no)=>{const im=new Image();im.crossOrigin='anonymous';const tm=setTimeout(()=>no(new Error('timeout')),8000);
+    im.onload=()=>{clearTimeout(tm);try{const N=64,cv=document.createElement('canvas');cv.width=cv.height=N;const g=cv.getContext('2d');g.drawImage(im,0,0,N,N);ok({d:g.getImageData(0,0,N,N).data,N,ar:im.naturalWidth/im.naturalHeight})}catch(e){no(e)}};
+    im.onerror=()=>{clearTimeout(tm);no(new Error('load'))};im.src=src});
+  return tryOne(url).catch(()=>DG_RELAY?tryOne(RL+'/img?u='+encodeURIComponent(url)):Promise.reject(new Error('no relay')))}
+function discScore({d,N,ar}){if(ar<.8||ar>1.25)return {s:0};const px=(x,y)=>{const i=(y*N+x)*4;return [d[i],d[i+1],d[i+2]]};
+  const corner=[],ring=[];const c=(N-1)/2;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const r=Math.hypot(x-c,y-c)/c;if(r>1.08)corner.push(px(x,y));else if(r>.55&&r<.9)ring.push(px(x,y))}
+  const mean=a=>[0,1,2].map(k=>a.reduce((s,p)=>s+p[k],0)/a.length),cm=mean(corner),rm=mean(ring);
+  const sd=Math.sqrt(corner.reduce((s,p)=>s+(p[0]-cm[0])**2+(p[1]-cm[1])**2+(p[2]-cm[2])**2,0)/corner.length/3);
+  const ringDiff=ring.filter(p=>Math.hypot(p[0]-cm[0],p[1]-cm[1],p[2]-cm[2])>40).length/ring.length;
+  // radius: walk in from each side along the middle until the colour leaves the background
+  let edge=0,n=0;for(const [dx,dy,sx,sy] of [[1,0,0,c|0],[-1,0,N-1,c|0],[0,1,c|0,0],[0,-1,c|0,N-1]]){let x=sx,y=sy,k=0;while(k<N/2){const p=px(x,y);if(Math.hypot(p[0]-cm[0],p[1]-cm[1],p[2]-cm[2])>45)break;x+=dx;y+=dy;k++}edge+=k;n++}
+  const rad=(N/2-edge/n)/(N/2);
+  const s=(sd<18?1:sd<30?.6:0)*Math.min(1,ringDiff*1.4)*(rad>.55?1:.3);return {s,z:Math.min(1.6,Math.max(1,1/Math.max(.6,rad)*1.0))}}
+async function autoPic(rec,k){const cp=rec&&rec.cp[k];if(!cp||cp.picMan)return;cp.picTried=0;
+  try{let id=cp.dg;
+    if(!id){const s=await dgApi('/database/search?type=release&format=Picture%20Disc&per_page=5&artist='+encodeURIComponent(rec.a)+'&release_title='+encodeURIComponent(rec.t));id=((s.results||[])[0]||{}).id;if(id)cp.dg=id}
+    if(id){const r=await dgApi('/releases/'+id);let best=null;
+      for(const m of (r.images||[]).slice(0,8)){const u=m.uri||m.resource_url;if(!u)continue;try{const sc=discScore(await loadPx(m.uri150||u));if(sc.s>.35&&(!best||sc.s>best.s))best={...sc,u}}catch(e){}}
+      if(best){cp.pic=best.u;cp.pz=best.z}}}catch(e){}
+  cp.picTried=1;save();renderCol();renderNP()}
 async function pickPicture(i){const x=col.find(y=>y.i===i);if(!x)return;const rec=R(x.r),cp=rec.cp[x.c],el=$('picPick');if(!el)return;el.innerHTML='<p class="mut sm">Loading photos from Discogs…</p>';
   let imgs=[];try{let id=cp.dg;
     if(!id){const s=await dgApi('/database/search?type=release&format=Picture%20Disc&per_page=5&artist='+encodeURIComponent(rec.a)+'&release_title='+encodeURIComponent(rec.t));id=((s.results||[])[0]||{}).id;if(id)cp.dg=id}
     if(id){const r=await dgApi('/releases/'+id);imgs=(r.images||[]).map(m=>({big:m.uri||m.resource_url,sm:m.uri150||m.uri})).filter(m=>m.big)}}catch(e){}
-  const cv=rec.img||art[rec.id];picImgs=[{big:cv&&(cv.startsWith('http')?cv:CAA+cv+'/front-500'),sm:cv&&(cv.startsWith('http')?cv:CAA+cv+'/front-250'),cover:1}].filter(m=>m.big).concat(imgs);
+  const cv=rec.img||art[rec.id];picImgs=imgs.concat([{big:cv&&(cv.startsWith('http')?cv:CAA+cv+'/front-500'),sm:cv&&(cv.startsWith('http')?cv:CAA+cv+'/front-250'),cover:1}].filter(m=>m.big));
   if(!$('picPick'))return;
-  el.innerHTML=`<p class="mut sm" style="margin-top:8px">${imgs.length?'Tap the photo that shows your disc. You can zoom it to fill the platter.':'Discogs has no photos of this pressing, so the album cover is used.'}</p><div class="row" style="gap:8px;flex-wrap:wrap">${picImgs.map((m,k)=>`<button data-picimg="${k}" data-pi="${i}" style="padding:0;width:72px;height:72px;border-radius:8px;overflow:hidden;${cp.pic===m.big?'outline:3px solid currentColor':''}"><img src="${esc(m.sm||m.big)}" alt="${m.cover?'Album cover':'Discogs photo'}" style="width:100%;height:100%;object-fit:cover"></button>`).join('')}</div>
+  el.innerHTML=`<p class="mut sm" style="margin-top:8px">${imgs.length?'Tap the photo that shows your disc. You can zoom it to fill the platter.':'Discogs has no photos of this pressing. You can use the album cover, or keep the placeholder.'}</p><div class="row" style="gap:8px;flex-wrap:wrap">${picImgs.map((m,k)=>`<button data-picimg="${k}" data-pi="${i}" style="padding:0;width:72px;height:72px;border-radius:8px;overflow:hidden;${cp.pic===m.big?'outline:3px solid currentColor':''}"><img src="${esc(m.sm||m.big)}" alt="${m.cover?'Album cover':'Discogs photo'}" style="width:100%;height:100%;object-fit:cover"></button>`).join('')}</div>
   <label class="sm" style="display:flex;gap:8px;align-items:center;margin-top:8px">Zoom<input type="range" min="1" max="1.6" step="0.02" value="${cp.pz||1}" data-pz="${i}" style="flex:1"></label>`}
 $('panel').addEventListener('click',e=>{const b=e.target.closest('[data-picp]');if(b){pickPicture(+b.dataset.picp);return}
-  const m=e.target.closest('[data-picimg]');if(m){const i=+m.dataset.pi,x=col.find(y=>y.i===i);if(!x)return;const cp=R(x.r).cp[x.c],pm=picImgs[+m.dataset.picimg];if(!pm)return;cp.pic=pm.big;cp.pz=pm.cover?1:1.06;save();renderCol();renderNP();showRec(i);pickPicture(i)}});
+  const m=e.target.closest('[data-picimg]');if(m){const i=+m.dataset.pi,x=col.find(y=>y.i===i);if(!x)return;const cp=R(x.r).cp[x.c],pm=picImgs[+m.dataset.picimg];if(!pm)return;cp.pic=pm.big;cp.pz=pm.cover?1:(pm.z||1.06);cp.picMan=1;save();renderCol();renderNP();showRec(i);pickPicture(i)}});
 $('panel').addEventListener('input',e=>{const z=e.target.closest('[data-pz]');if(!z)return;const i=+z.dataset.pz,x=col.find(y=>y.i===i);if(!x)return;const cp=R(x.r).cp[x.c];cp.pz=+z.value;
   const d=document.querySelector('#panel .dgrid>div');if(d)d.innerHTML=disc(cp);clearTimeout(window._pzT);window._pzT=setTimeout(()=>{save();renderCol();renderNP()},400)});
 /* Pick for me: a new album you don't own, by an artist similar to the ones on your shelf (Deezer's related artists) */
@@ -954,7 +982,7 @@ async function bcSearch(q,d){const out=$('scanOut');if(!out)return;out.innerHTML
     if(!hits.some(o=>o.t.toLowerCase()===h.t.toLowerCase()&&(o.cat||'').toLowerCase()===(h.cat||'').toLowerCase()))hits.push(h)}
   bcHits=hits.slice(0,8);
   // Official cover first; MusicBrainz's Cover Art Archive or the Discogs image only if Apple Music has none.
-  await Promise.all(bcHits.map(async h=>{const u=await officialArt(h.a,h.t);if(u)h.img=u;if(h.dg)h.cp.dg=h.dg;if(h.cp.fx==='picture'&&h.img)h.cp.pic=h.img}));
+  await Promise.all(bcHits.map(async h=>{const u=await officialArt(h.a,h.t);if(u)h.img=u;if(h.dg)h.cp.dg=h.dg;}));
   if(!$('scanOut'))return;
   if(!bcHits.length){out.innerHTML=`<div class="hit" style="grid-template-columns:1fr"><div><b>No match for "${esc(q)}".</b><p class="mut sm">Neither Discogs nor MusicBrainz lists a vinyl record with that ${isCode?'barcode':'catalog number'}. Check the digits, try the catalog number on the spine, or add it by hand.${notes.length?' ('+esc(notes.join('; '))+')':''}</p><button style="margin-top:10px" id="toHand">Add by hand</button></div></div>`;return}
   out.innerHTML=`<p class="mut sm">${bcHits.length>1?'Pick your pressing':'Found it'}</p>`+bcHits.map((h,i)=>`<div class="hit">${disc(h.cp)}<div>${h.img?`<img src="${esc(h.img)}" alt="" style="width:56px;height:56px;border-radius:6px;object-fit:cover;float:right;margin-left:8px" onerror="this.remove()">`:''}<h3>${esc(h.t)}</h3><p class="mut sm">${[h.a,h.y,h.country,h.lab,h.cat].filter(Boolean).map(esc).join(' · ')}</p><span class="pill" style="margin:6px 0"><i style="background:${h.cp.c[0]}"></i>${esc(h.cp.v)}</span><p class="mut sm">From ${h.src}</p><div class="row" style="margin-top:6px"><button class="pri" data-bc="${i}">Add to shelf</button></div></div></div>`).join('')+(notes.length?`<p class="mut sm">${esc(notes.join('; '))}</p>`:'')}
@@ -970,7 +998,7 @@ $('panel').addEventListener('click',async e=>{
   const t=e.target.closest('[data-try]');if(t){$('scanIn').value=t.dataset.try;lookup(t.dataset.try);return}
   const bh=e.target.closest('[data-bc]');if(bh){const h=bcHits[+bh.dataset.bc];if(!h)return;const id='u-bc'+Date.now().toString(36);
     recs.push({id,t:h.t,a:h.a,y:+h.y||'',lab:h.lab||'Not set',cat:h.cat||'Not set',img:h.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[h.cp]});
-    const i=Date.now();col.push({r:id,c:0,i,sc:1});save();renderCol();fillRec();renderShop();renderFriends();bh.outerHTML=`<button data-open="${i}">Added. Open it</button>`;return}
+    const i=Date.now();col.push({r:id,c:0,i,sc:1});if(h.cp.fx==='picture')autoPic(R(id),0);save();renderCol();fillRec();renderShop();renderFriends();bh.outerHTML=`<button data-open="${i}">Added. Open it</button>`;return}
   const a=e.target.closest('[data-add]');if(a){const [r,c]=a.dataset.add.split(':');const i=Date.now();col.push({r,c:+c,i,sc:1});save();renderCol();fillRec();renderShop();renderFriends();a.outerHTML=`<button data-open="${i}">Added. Open it</button>`;return}
   const o=e.target.closest('[data-open]');if(o){stopCam();showRec(+o.dataset.open);return}
   if(e.target.closest('#toHand')){stopCam();shut();$('addBtn').click();return}
@@ -1056,7 +1084,7 @@ window.addEventListener('online',()=>{if(AUTH&&store('dirty-'+AUTH.user.id))push
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&syncT){clearTimeout(syncT);syncT=null;pushNow()}});
 function renderAcct(){$('acct').textContent=AUTH?((myName&&myName!=='you'?myName:AUTH.user.name||AUTH.user.email||'?')[0]||'?').toUpperCase():'?'}
 // Records added earlier with a Discogs photo get the official cover instead.
-function fixDgArt(){recs.forEach(r=>(r.cp||[]).forEach(c=>{const u=r.img||art[r.id];if(c.fx==='picture'&&!c.pic&&u)c.pic=u.startsWith('http')?u:CAA+u+'/front-500'}));recs.filter(r=>r.img&&/discogs\.com/.test(r.img)&&!r._art).forEach(async r=>{r._art=1;const u=await officialArt(r.a,r.t);if(u){r.img=u;save();renderCol()}})}
+function fixDgArt(){recs.forEach(r=>(r.cp||[]).forEach((c,k)=>{if(c.fx==='picture'&&!c.picMan&&!c.picTried)autoPic(r,k)}));recs.filter(r=>r.img&&/discogs\.com/.test(r.img)&&!r._art).forEach(async r=>{r._art=1;const u=await officialArt(r.a,r.t);if(u){r.img=u;save();renderCol()}})}
 function renderAll(){fixDgArt();renderAcct();route();renderNP();renderCol();renderFeed();fillRec();renderShop();renderFriends();renderBell();renderSetup()}
 async function startSession(u,isNew){if(fbUser&&fbUser.uid===u.uid)return;fbUser=u;newAcct=false;
   const nm=u.displayName||($('gName').value.trim())||(u.email||'').split('@')[0]||'you';

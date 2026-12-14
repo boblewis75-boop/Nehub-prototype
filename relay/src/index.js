@@ -54,6 +54,15 @@ export default {
       if (!key || !secret) return json({ error: 'DISCOGS_KEY and DISCOGS_SECRET are not set' }, 503);
       return json({ key, secret }, 200, 3600);
     }
+    // Discogs photos with CORS headers, so the app can tell which photo shows a picture disc.
+    if (url.pathname === '/img') {
+      let u;
+      try { u = new URL(url.searchParams.get('u') || ''); } catch (e) { return json({ error: 'bad url' }, 400); }
+      if (u.protocol !== 'https:' || u.hostname !== 'i.discogs.com') return json({ error: 'not allowed' }, 403);
+      const r = await fetch(u.toString(), { headers: { 'User-Agent': 'NEHubPrototype/0.4' }, cf: { cacheEverything: true, cacheTtl: 604800 } });
+      if (!r.ok) return json({ error: 'image ' + r.status }, 502);
+      return new Response(r.body, { headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': r.headers.get('Content-Type') || 'image/jpeg', 'Cache-Control': 'public, max-age=604800' } });
+    }
     if (url.pathname.startsWith('/dg/')) return passThrough(url, token, req);
     if (url.pathname !== '/variants' && url.pathname !== '/master') return json({ error: 'not found' }, 404);
     if (!token) return json({ error: 'DISCOGS_TOKEN secret is not set', versions: [] }, 500);
