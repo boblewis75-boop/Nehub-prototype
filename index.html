@@ -189,8 +189,16 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
 #v-collection .hist li:first-child{margin-left:auto}#v-collection .hist li:last-child{margin-right:auto}
 #v-collection .hist svg{margin:0 auto 6px}
 #v-collection .bars{width:min(420px,100%);margin-left:auto;margin-right:auto;text-align:left}
-#v-collection .badges{justify-content:center;grid-template-columns:repeat(auto-fit,minmax(130px,160px))}
-#v-collection .badges div{grid-template-columns:1fr;justify-items:center;text-align:center}
+#v-collection .bdg{margin:36px 0 8px}
+.bdgTop{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:12px}.bdgTop h3{margin:0}
+.bdgNav{width:40px;min-height:40px;padding:0;font-size:22px;line-height:1}
+#v-collection .badges{display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:calc((100% - 3*10px)/4);gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0;padding-bottom:4px}
+#v-collection .badges::-webkit-scrollbar{display:none}
+@media(min-width:900px){#v-collection .badges{grid-auto-columns:calc((100% - 9*10px)/10)}}
+#v-collection .badges>div{scroll-snap-align:start;grid-template-columns:1fr;justify-items:center;text-align:center;align-content:start;gap:6px;font-size:13px;background:var(--s1);border:1px solid var(--ln);border-radius:14px;padding:10px 6px}
+#v-collection .badges>div.off{opacity:.55}
+#v-collection .badges svg{width:40px}
+.bdgBar{display:block;width:80%;height:5px;border-radius:3px;background:var(--s2);overflow:hidden;margin:2px auto 0}.bdgBar i{display:block;height:100%;background:var(--ac)}
 #v-collection .tools{max-width:760px;margin-left:auto;margin-right:auto}
 #v-collection .grid{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start}#v-collection .grid>.card{width:min(190px,calc(50% - 10px))}
 #v-collection .grid .empty{width:100%;max-width:460px}
@@ -258,7 +266,6 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
     <div class="top"><div><h2>Your shelf</h2></div><div class="row"><button id="pickBtn">Pick for me</button><button id="scanBtn">Scan a barcode</button><button class="pri" id="addBtn">Add by hand</button></div></div>
     <div class="stats" id="stats"></div>
     <div class="two"><div><h3>Recently spun</h3><ul class="hist" id="hist"></ul></div><div><h3>Most played</h3><div class="bars" id="most"></div></div></div>
-    <h3>Badges</h3><div class="badges" id="badges"></div>
     <div class="tools">
       <input id="q" type="search" placeholder="Search title, artist or variant" aria-label="Search collection">
       <button id="filtBtn">Filters</button><select id="sort" aria-label="Sort"><option value="add">Recently added</option><option value="old">Oldest added</option><option value="a">Artist A–Z</option><option value="t">Title A–Z</option><option value="y">Year, oldest first</option><option value="yn">Year, newest first</option><option value="pm">Most played</option><option value="pl">Least played</option><option value="g">Best grade first</option></select><button id="expBtn">Copy as list</button>
@@ -266,6 +273,7 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
     <div class="chips" id="chips" style="margin-bottom:14px"></div>
     <div class="row" id="crates" style="margin-bottom:24px"></div>
     <div class="grid" id="grid"></div>
+    <div class="bdg"><div class="bdgTop"><button class="bdgNav" data-bs="-1" aria-label="Previous badges">‹</button><h3>Badges <span class="mut sm" id="bdgN"></span></h3><button class="bdgNav" data-bs="1" aria-label="Next badges">›</button></div><div class="badges" id="badges"></div></div>
     <p class="note" style="margin-top:24px">Real releases, with catalog numbers and barcodes checked against record shop listings. Covers load from the Cover Art Archive and Apple Music when you're online, and disc colours are drawn from the variant names, not from photos.</p>
   </section>
 
@@ -1063,11 +1071,34 @@ $('panel').addEventListener('click',async e=>{
 
 /* toast, badges, notifications */
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
-function badges(){const colored=col.filter(x=>!(R(x.r).cp[x.c].fx==='solid'&&R(x.r).cp[x.c].c[0]<'#33')).length;
-  return [['first','First record','Add a record to your shelf',col.length>=1],['ten','Shelf of ten','Own 10 records',col.length>=10],['colour','Colour collector','Own 5 coloured variants',colored>=5],['spin','Spin cycle','Log 5 plays',plays.length>=5],['social','Social needle','Follow 4 people',fol.length>=4],['critic','Critic','Post a thought',posts.some(p=>p.u==='you')],['grade','Grader','Grade one of your records',col.some(x=>x.gm)],['crate','Curator','Make your own crate',crates.length>2],['clean','Clean freak','Clean a record',col.some(x=>x.cl)],['dig','Crate digger','Scan a barcode to add a record',col.some(x=>x.sc)]]}
+function badges(){const cp=x=>R(x.r).cp[x.c],isBlack=x=>cp(x).fx==='solid'&&cp(x).c[0]<'#33';
+  const colored=col.filter(x=>!isBlack(x)).length,fx=f=>col.filter(x=>cp(x).fx===f).length,artists=new Set(col.map(x=>R(x.r).a)),byA={};col.forEach(x=>{const a=R(x.r).a;byA[a]=(byA[a]||0)+1});
+  const decades=new Set(col.map(x=>Math.floor((+R(x.r).y||0)/10)).filter(Boolean)).size,placed=col.filter(x=>crates.some(c=>c.ids.includes(x.i))).length;
+  const mine=posts.filter(p=>p.u==='you').length,numbered=col.filter(x=>/\bof\s+\d|numbered/i.test(cp(x).ed||'')).length,dbl=col.filter(x=>/\b2\s?-?LP|double/i.test(cp(x).w||'')).length;
+  const out=[],tier=(id0,name,unit,cur,goals,names)=>goals.forEach((g,k)=>out.push([k===0&&id0?id0:id0+'-'+g,names&&names[k]||name+(goals.length>1?' '+['I','II','III','IV','V','VI','VII','VIII'][k]:''),g+' '+unit,cur,g]));
+  out.push(['first','First record','Add a record',col.length,1]);
+  tier('ten','Shelf','records',col.length,[10,25,50,100,250,500],['Shelf of ten','Quarter century','Fifty strong','Century club','Wall of wax','Record library']);
+  out.push(['colour','Colour collector','5 coloured variants',colored,5]);tier('colourx','Rainbow hunter','coloured variants',colored,[10,25,50]);
+  tier('fx-splatter','Splatter fan','splatter records',fx('splatter'),[1,5]);tier('fx-marble','Marble maker','marble records',fx('marble'),[1,5]);
+  tier('fx-translucent','See-through','translucent records',fx('translucent'),[1,5]);tier('fx-picture','Picture perfect','picture discs',fx('picture'),[1,3]);
+  out.push(['fx-swirl','Swirl spotter','1 swirl record',fx('swirl'),1],['fx-half','Split decision','1 split-colour record',fx('half'),1],['fx-galaxy','Stargazer','1 galaxy record',fx('galaxy'),1],['black','Back to black','5 classic black records',col.filter(isBlack).length,5]);
+  tier('art','Crate explorer','artists',artists.size,[5,10,25,50],['Five voices','Ten voices','Wide ears','Fifty artists']);
+  out.push(['superfan','Superfan','5 records by one artist',Math.max(0,...Object.values(byA)),5],['decades','Time traveller','Records from 3 decades',decades,3],['decades5','Decade hopper','Records from 5 decades',decades,5]);
+  out.push(['numbered','Numbered','1 numbered edition',numbered,1],['numbered5','Limited lover','5 numbered editions',numbered,5],['double','Double trouble','5 double LPs',dbl,5]);
+  out.push(['spin','Spin cycle','Log 5 plays',plays.length,5]);tier('plays','Heavy rotation','plays',plays.length,[25,100,250,500]);
+  out.push(['grade','Grader','Grade 1 record',col.filter(x=>x.gm).length,1],['grade10','Goldmine expert','Grade 10 records',col.filter(x=>x.gm).length,10]);
+  out.push(['crate','Curator','Make a crate or shelf',crates.length,1],['crate3','Organiser','3 crates or shelves',crates.length,3],['placed10','Everything in its place','Place 10 records',placed,10]);
+  out.push(['clean','Clean freak','Clean 1 record',col.filter(x=>x.cl).length,1],['clean10','Spotless','Clean 10 records',col.filter(x=>x.cl).length,10]);
+  out.push(['dig','Crate digger','Scan 1 barcode',col.filter(x=>x.sc).length,1],['dig10','Scanner pro','Scan 10 barcodes',col.filter(x=>x.sc).length,10]);
+  out.push(['critic','Critic','Post a thought',mine,1],['critic10','Columnist','Post 10 thoughts',mine,10]);
+  out.push(['social','Social needle','Follow 4 people',fol.length,4],['want','Wishful thinking','Want 1 record',want.length+wantA.length,1],['want10','Big wishlist','Want 10 records',want.length+wantA.length,10],['picks','Open ears','Get 5 picks',(picked||[]).length,5]);
+  return out.map(b=>[b[0],b[1],b[2],b[3]>=b[4],Math.min(b[3],b[4]),b[4]])}
 function checkBadges(silent){for(const b of badges())if(b[3]&&!got.includes(b[0])){got.push(b[0]);if(!silent)toast('Badge unlocked: '+b[1])}
   const o=store(SK);if(o)store(SK,{...o,got})}
-function renderBadges(){$('badges').innerHTML=badges().map(b=>{const on=got.includes(b[0]);return `<div class="${on?'':'off'}"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" fill="${on?'#ff5a36':'#3a3029'}"/><circle cx="22" cy="22" r="14" fill="none" stroke="rgba(0,0,0,.25)"/><circle cx="22" cy="22" r="8" fill="${on?'#f6eee6':'#2a221c'}"/><circle cx="22" cy="22" r="2" fill="#14100e"/></svg><span><b>${b[1]}</b><br><span class="mut">${on?'Unlocked':b[2]}</span></span></div>`}).join('')}
+function renderBadges(){const all=badges().map(b=>({b,on:b[3]||got.includes(b[0])}));const n=all.filter(x=>x.on).length;$('bdgN').textContent='· '+n+'/'+all.length+' unlocked';
+  all.sort((p,q)=>(q.on-p.on)||(q.b[4]/q.b[5]-p.b[4]/p.b[5]));
+  $('badges').innerHTML=all.map(({b,on})=>`<div class="${on?'':'off'}" title="${esc(b[2])}"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="21" fill="${on?'#ff5a36':'#3a3029'}"/><circle cx="22" cy="22" r="14" fill="none" stroke="rgba(0,0,0,.25)"/><circle cx="22" cy="22" r="8" fill="${on?'#f6eee6':'#2a221c'}"/><circle cx="22" cy="22" r="2" fill="#14100e"/></svg><b>${esc(b[1])}</b><span class="mut">${esc(b[2])}</span><span class="bdgBar"><i style="width:${Math.round(b[4]/b[5]*100)}%"></i></span><span class="sm">${on?'✓ '+b[5]+'/'+b[5]:b[4]+'/'+b[5]}</span></div>`).join('')}
+document.querySelector('.bdgTop').addEventListener('click',e=>{const d=e.target.closest('[data-bs]');if(!d)return;const el=$('badges');el.scrollBy({left:+d.dataset.bs*el.clientWidth,behavior:'smooth'})});
 function notes(){const n=[];
   want.forEach(k=>{const [r,c]=k.split(':'),x=R(r);if(x&&x.cp[+c])n.push({k:'w'+k,t:`${x.t} (${x.cp[+c].v}) is on your wantlist. See where to buy it in the shop.`,go:'shop'})});
   people.filter(p=>fol.includes(p.h)&&p.now).forEach(p=>n.push({k:'s'+p.h,t:`${p.n} is spinning ${R(p.now[0]).t} (${R(p.now[0]).cp[p.now[1]].v}).`,go:'friends'}));
