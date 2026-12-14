@@ -225,6 +225,7 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
 .rps{display:grid;gap:4px;margin-top:8px;padding-left:12px;border-left:2px solid var(--ln)}
 .rpf{display:flex;gap:8px;margin-top:8px}.rpf input{flex:1}
 .nl{display:grid;gap:4px}.nl a{display:block;padding:12px 14px;background:var(--s2);border-radius:12px;color:var(--ink);text-decoration:none}
+.offbar{position:sticky;bottom:0;z-index:20;background:#3a3029;color:var(--ink);text-align:center;font-size:14px;padding:10px 16px;border-top:1px solid var(--ln)}
 .gate{position:fixed;inset:0;z-index:30;background:var(--bg);display:none;overflow:auto;padding:24px 16px}
 .gate.on{display:block}
 .gate .box{max-width:420px;margin:6vh auto 0;display:grid;gap:16px}
@@ -374,6 +375,7 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
   <p class="sm" id="gGuestW" hidden><button id="gGuest" type="button" style="min-height:36px">Use NEHub on this device for now</button> <span class="mut">Your records save on this phone until accounts are switched on.</span></p>
   <div class="gfoot"><span class="mut sm" id="gAlt">New to NEHub?</span><button id="gSwap" type="button">Create an account</button></div>
 </div></div>
+<div class="offbar" id="offbar" role="status" hidden>You’re offline. NEHub keeps your changes on this device and syncs them when you’re back online.</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="ov" id="ov" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
 
@@ -1305,6 +1307,8 @@ $('grade').innerHTML=[['Mint (M)',100,'Sealed or never played'],['Near Mint (NM)
 $('heroDisc').innerHTML=disc(R('ts').cp[0],true);
 pruneSearch(defRec&&defRec[0]);recs.forEach(r=>{if(r.id[0]==='u')r.cp.forEach(c=>c.v=tc(c.v))});recs.forEach(findArt);checkBadges(true);route();renderNP();renderCol();renderFeed();fillRec();renderShop();renderFriends();renderBell();renderSetup();renderAcct();fixDgArt();
 fbBoot();
+const offUI=()=>{$('offbar').hidden=navigator.onLine};addEventListener('online',()=>{offUI();toast('Back online. Syncing your changes.')});addEventListener('offline',offUI);offUI();
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
 </script>
 </body>
