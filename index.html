@@ -499,7 +499,7 @@ function renderNP(){
   $('npSide').textContent='Side '+tr[0][0]+' · track '+tr[0];
   $('npTrack').textContent=np.song||tr[1];
   $('npArtist').textContent=rec.a+' — '+rec.t+' ('+rec.y+')';
-  $('npPills').innerHTML=`<span class="pill"><i style="background:${cp.c[0]}"></i>${esc(cp.v)}</span><span class="pill">${fxName[cp.fx]}</span><span class="pill">${esc(cp.w)}</span><span class="pill">${esc(cp.ed)}</span>`;
+  $('npPills').innerHTML=`<span class="pill"><i style="background:${cp.c[0]}"></i>${esc(cp.v)}</span><span class="pill">${fxName[cp.fx]}</span>${cp.w?`<span class="pill">${esc(cp.w)}</span>`:''}${cp.ed?`<span class="pill">${esc(cp.ed)}</span>`:''}`;
   $('npList').innerHTML=rec.tr.map((x,i)=>`<li class="${i===np.t?'cur':''}"><span>${x[0]}</span><span>${esc(x[1])}</span><span>${fmt(x[2])}</span></li>`).join('');
   $('npLen').textContent=fmt(tr[2]);$('npPause').textContent=np.play?'Pause':'Resume';
   tick(0);renderDet();
@@ -616,9 +616,20 @@ function parseLook(txt){let t=' '+(txt||'').toLowerCase()+' ';PHR.forEach(([a,b]
   const clear=isClear&&fx!=='translucent'&&fx!=='smoke'&&!['tri','quad','stripe','half','pinwheel','rainbow','picture'].includes(fx);
   return {fx,c,clear}}
 let vList=[],vAlb=null;
-function customCp(){const fx=$('cf').value,c=[$('cc0').value,$('cc1').value,$('cc2').value];return {cp:{v:'Custom look',fx,c,clear:$('ccl').checked,l:'#e9e9e9',w:'LP',ed:'Not set'}}}
+function customCp(){const fx=$('cf').value,c=[$('cc0').value,$('cc1').value,$('cc2').value];return {cp:{v:'Custom look',fx,c,clear:$('ccl').checked,l:'#e9e9e9',w:'LP',ed:''}}}
 const DG_RELAY='https://nehub-discogs.boblewis75.workers.dev';// Discogs relay (Cloudflare Worker) URL, e.g. https://nehub-discogs.NAME.workers.dev
 const DG_SKIP=/^(\d+x)?(lp|ep|vinyl|album|ltd|limited edition|lim|re|rp|rm|reissue|repress|remastered|stereo|mono|gatefold|gat|180 ?g(ram)?|140 ?g|12"|10"|7"|33 ?⅓ ?rpm|45 ?rpm|special edition|deluxe edition|dlx|numbered|num|club edition|promo|unofficial release|single sided|s\/sided|comp|compilation|mixtape|box set|all media|etched|record store day|rsd|indie exclusive|exclusive|misprint|test pressing|tp|w\/lbl|white label|copy protected|sampler|mini-album|maxi-single|single|unofficial|partially unofficial|enhanced|special|deluxe|anniversary edition|cardboard sleeve|vinyl ?lp)$/i;
+// Edition details from Discogs: format words (Limited Edition, Numbered, Reissue…) plus notes like "Limited to 500" or "Indie exclusive". Blank if none.
+const ED_MAP=[[/^(limited edition|limited|ltd|lim)$/i,'Limited Edition'],[/^(numbered|num)$/i,'Numbered'],[/^(reissue|re|rp|repress)$/i,'Reissue'],[/^(remastered|rm)$/i,'Remastered'],[/^(deluxe edition|deluxe|dlx)$/i,'Deluxe Edition'],[/^club edition$/i,'Club Edition'],[/^(record store day|rsd)$/i,'Record Store Day'],[/^special edition$/i,'Special Edition'],[/anniversary edition$/i,null],[/exclusive$/i,null],[/^(promo|test pressing|white label|unofficial release)$/i,null]];
+function dgEdition(fmt,notes){const out=[];const add=x=>{if(x&&!out.some(o=>o.toLowerCase()===x.toLowerCase()))out.push(x)};
+  for(const t of String(fmt||'').split(/,\s*/)){const w=t.trim();if(!w)continue;const m=ED_MAP.find(([re])=>re.test(w));if(m)add(m[1]||tc(w.toLowerCase()))}
+  const n=String(notes||'');let k=n.match(/limited (?:edition )?(?:to|of) ([\d,]{2,7})/i)||n.match(/\b([\d,]{2,7}) (?:copies|units|pressed)\b/i)||n.match(/(?:#|no\.?\s?)?\d{1,5}\s?\/\s?([\d,]{2,6})\b/);
+  if(k)add('Limited to '+k[1].replace(/,/g,''));
+  const ex=n.match(/\b((?:[A-Za-z][\w&'-]*\s){0,2})(?:store |shop |retail )?exclusive\b/i);if(ex&&!out.some(o=>/exclusive/i.test(o)))add(tc(((ex[1]||'').trim()+' Exclusive').trim().toLowerCase()));
+  return out.join(' · ')}
+const ED_OLD=/^(listed on discogs|listed on musicbrainz|standard pressing|not set)$/i;
+async function fillEdition(cp){if(!cp||!cp.dg||cp._edDone)return;cp._edDone=1;try{const r=await dgApi('/releases/'+cp.dg);
+  const fmt=(r.formats||[]).flatMap(f=>(f.descriptions||[]).concat(f.text?[f.text]:[])).join(', ');const ed=dgEdition(fmt,r.notes);if(ed!==(cp.ed||'')){cp.ed=ed;save();renderCol();renderNP()}}catch(e){cp._edDone=0}}
 function dgColour(f){return (f||'').split(/,\s*/).filter(x=>x&&!DG_SKIP.test(x.trim())).join(', ')}
 function vRow(v){return `${disc(v.cp)}<span></span><span><b>${esc(v.cp.v)}</b><br><span class="mut sm">${[v.t,v.y,v.country,v.lab,v.cat].filter(Boolean).map(esc).join(' · ')}</span></span>`}
 // Colour from a Discogs release: the format's free text (e.g. "Lucky Rainbow"), else the words just before "vinyl" in the notes.
@@ -652,7 +663,7 @@ function openVariants(a){vAlb=a;vList=[];
     for(const r of vin){const _am=((r['artist-credit']||[]).map(c=>c.name||'').join(' ').toLowerCase().split(/\W+/).some(w=>w.length>2&&a.a.toLowerCase().includes(w)));if((r['artist-credit']||[]).length&&!_am)continue;const dis=(r.disambiguation||'').trim(),key=dis.toLowerCase()||'standard';if(seen.has(key))continue;seen.add(key);
       const look=parseLook(dis),li=(r['label-info']||[])[0]||{};
       const am=((r['artist-credit']||[]).map(c=>c.name||'').join(' ').toLowerCase().split(/\W+/).some(w=>w.length>2&&a.a.toLowerCase().includes(w)))?1:0;
-      vList.push({am,t:r.title||'',cp:{v:tc(dis)||'Colour not listed',fx:look.fx,c:look.c,clear:look.clear,l:'#e9e9e9',w:(r.media||[]).length>1?(r.media.length+'LP'):'LP',ed:dis?'Listed on MusicBrainz':'Standard pressing'},y:(r.date||'').slice(0,4),lab:(li.label||{}).name||'',cat:li['catalog-number']||'',country:r.country||''})}
+      vList.push({am,t:r.title||'',cp:{v:tc(dis)||'Colour not listed',fx:look.fx,c:look.c,clear:look.clear,l:'#e9e9e9',w:(r.media||[]).length>1?(r.media.length+'LP'):'LP',ed:''},y:(r.date||'').slice(0,4),lab:(li.label||{}).name||'',cat:li['catalog-number']||'',country:r.country||''})}
     vList.sort((x,y)=>(y.am-x.am)||((y.cp.v!=='Colour not listed')-(x.cp.v!=='Colour not listed')));vList=vList.slice(0,40);
     const el=el0();if(!el)return;
     el.innerHTML=(vList.length?vList.map((v,i)=>`<button data-v="${i}">${vRow(v)}</button>`).join(''):'<p class="mut">MusicBrainz doesn’t list a vinyl pressing of this album yet.</p>')+`<p class="sm"><a href="https://www.discogs.com/search/?type=release&format_exact=Vinyl&q=${encodeURIComponent(a.a+' '+clean)}" target="_blank" rel="noopener">See its vinyl variants on Discogs</a>, then set the look below.</p>`};
@@ -664,7 +675,7 @@ function openVariants(a){vAlb=a;vList=[];
   const getJ=(u,ms=9000)=>{const ac=typeof AbortController!=='undefined'?new AbortController():null,tm=ac&&setTimeout(()=>ac.abort(),ms);
     return tf(ac?[u,{signal:ac.signal}]:[u]).then(r=>{clearTimeout(tm);if(!r.ok)throw new Error(r.status);return r.json()},e=>{clearTimeout(tm);throw new Error(e&&e.name==='AbortError'?'timed out':'network')})};
   const dgMap=vs=>{const seen=new Set();return (vs||[]).map(x=>{const col=dgColour(x.format),look=parseLook(col||x.format),n=+((x.format||'').match(/(\d+)\s*x\s*(?:lp|vinyl)/i)||[])[1]||1;
-      return {am:1,dgid:x.id,t:x.title||'',cp:{v:tc(col)||'Colour not listed',fx:look.fx,c:look.c,clear:look.clear,l:'#e9e9e9',w:n>1?n+'LP':'LP',ed:'Listed on Discogs'},y:x.year||'',lab:x.label||'',cat:x.catno||'',country:x.country||''}})
+      return {am:1,dgid:x.id,t:x.title||'',cp:{v:tc(col)||'Colour not listed',fx:look.fx,c:look.c,clear:look.clear,l:'#e9e9e9',w:n>1?n+'LP':'LP',ed:dgEdition(x.format)},y:x.year||'',lab:x.label||'',cat:x.catno||'',country:x.country||''}})
     .filter(v=>{const k=v.cp.v.toLowerCase()+'|'+v.cat;if(seen.has(k))return false;seen.add(k);return true})
     .sort((x,y)=>(y.cp.v!=='Colour not listed')-(x.cp.v!=='Colour not listed'))};
   // Discogs needs a token for pressing lists. With a token saved on this device, ask Discogs directly (this device's own limit).
@@ -684,13 +695,13 @@ function openVariants(a){vAlb=a;vList=[];
   // Pressings without a colour in the list: read each release's details (about one a second, under Discogs' 60 a minute), remembered on this device.
   // Pressings without a colour in the list: read each release's details, 5 at a time from the top of the list
   // (Discogs allows 60 a minute, so a list of up to 40 fits in one go), and remember them on this device.
-  const enrich=async()=>{if(!tok&&!DG_RELAY)return;const me=vAlb;const todo=vList.filter(v=>v.dgid&&v.cp.v==='Colour not listed'&&!v._busy).slice(0,40);todo.forEach(v=>v._busy=1);let pause=0;
+  const enrich=async()=>{if(!tok&&!DG_RELAY)return;const me=vAlb;const todo=vList.filter(v=>v.dgid&&!v._busy).slice(0,40);todo.forEach(v=>v._busy=1);let pause=0;
     const one=async v=>{const ck='nehub2-dgrel-'+v.dgid;let info=null;try{info=JSON.parse(localStorage.getItem(ck)||'null')}catch(e){}
       if(!info){for(let k=0;k<2&&!info;k++){if(pause>Date.now())await new Promise(r=>setTimeout(r,pause-Date.now()));if(vAlb!==me||!el0())return;
         try{const r=await dg('/releases/'+v.dgid,9000);
-          info={t:(r.formats||[]).filter(f=>/vinyl/i.test(f.name||'')).map(f=>f.text||'').filter(Boolean).join(', '),n:(r.notes||'').slice(0,800)};try{localStorage.setItem(ck,JSON.stringify(info))}catch(e){}}
+          info={t:(r.formats||[]).filter(f=>/vinyl/i.test(f.name||'')).map(f=>f.text||'').filter(Boolean).join(', '),n:(r.notes||'').slice(0,800),d:(r.formats||[]).flatMap(f=>f.descriptions||[]).join(', ')};try{localStorage.setItem(ck,JSON.stringify(info))}catch(e){}}
         catch(e){if(e.message==='429')pause=Date.now()+10000;else return}}}
-      if(!info||vAlb!==me)return;const col=dgRelColour(info);if(!col)return;const look=parseLook(col);v.cp={...v.cp,v:tc(col),fx:look.fx,c:look.c,clear:look.clear};
+      if(!info||vAlb!==me)return;if(info.d!==undefined){const ed=dgEdition(info.d+', '+info.t,info.n);if(ed)v.cp={...v.cp,ed}}const col=dgRelColour(info);if(!col)return;const look=parseLook(col);v.cp={...v.cp,v:tc(col),fx:look.fx,c:look.c,clear:look.clear};
       const b=document.querySelector('#vlist [data-v="'+vList.indexOf(v)+'"]');if(b)b.innerHTML=vRow(v)};
     let n=0;const worker=async()=>{while(n<todo.length){const v=todo[n++];if(vAlb!==me||!el0())return;await one(v)}};
     await Promise.all(tok?[worker(),worker(),worker(),worker(),worker()]:[worker(),worker(),worker()])};
@@ -722,7 +733,7 @@ function openVariants(a){vAlb=a;vList=[];
 function pruneSearch(keep){for(let i=recs.length-1;i>=0;i--){const r=recs[i];if(r.id.slice(0,4)==='u-it'&&r.id!==keep&&!col.some(x=>x.r===r.id))recs.splice(i,1)}}
 function useVariant(v){const a=vAlb,id='u-it'+a.id+'-'+Date.now().toString(36);
   pruneSearch(id);recs.push({id,t:a.t,a:a.a,y:+a.y||'',lab:v.lab||'Not set',cat:v.cat||'Not set',img:a.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[{...v.cp,v:tc(v.cp.v),...(v.dgid?{dg:v.dgid}:{})}]});
-  if(v.cp.fx==='picture')autoPic(R(id),0);
+  if(v.cp.fx==='picture')autoPic(R(id),0);fillEdition(R(id).cp[0]);
   setDefault(id,0)}
 $('detect').addEventListener('click',ev=>{
   if(ev.target.closest('#lsn')&&canHear()){listenReal();return}
@@ -1045,11 +1056,11 @@ async function bcSearch(q,d){const out=$('scanOut');if(!out)return;out.innerHTML
   for(const x of dgR){const [ar,...ti]=(x.title||'').split(' - ');const fmt=(x.format||[]).join(', ');if(fmt&&!/vinyl|lp|12"|7"/i.test(fmt))continue;
     const col=dgColour(fmt),look=parseLook(col),n=+(fmt.match(/(\d+)\s*x\s*(?:lp|vinyl)/i)||[])[1]||1;
     hits.push({src:'Discogs',dg:x.id,t:(ti.join(' - ')||x.title||'').trim(),a:(ar||'').replace(/\s*\(\d+\)$/,'').replace(/\*$/,'').trim(),y:x.year||'',lab:(x.label||[])[0]||'',cat:x.catno||'',country:x.country||'',img:x.cover_image&&!/spacer/.test(x.cover_image)?x.cover_image:'',
-      cp:{v:tc(col)||'Black',fx:look.fx,c:col?look.c:['#111111'],clear:look.clear,l:'#e9e9e9',w:n>1?n+'LP':'LP',ed:'Listed on Discogs'}})}
+      cp:{v:tc(col)||'Black',fx:look.fx,c:col?look.c:['#111111'],clear:look.clear,l:'#e9e9e9',w:n>1?n+'LP':'LP',ed:dgEdition(fmt)}})}
   for(const r of mbR){if((r.score||0)<90)continue;const med=(r.media||[]).map(m=>m.format||'').join(', ');if(med&&!/vinyl/i.test(med))continue;
     const dis=(r.disambiguation||'').trim(),look=parseLook(dis),li=(r['label-info']||[])[0]||{};
     const h={src:'MusicBrainz',t:r.title||'',a:(r['artist-credit']||[]).map(c=>(c.name||'')+(c.joinphrase||'')).join('').trim(),y:(r.date||'').slice(0,4),lab:(li.label||{}).name||'',cat:li['catalog-number']||'',country:r.country||'',img:'https://coverartarchive.org/release/'+r.id+'/front-500',
-      cp:{v:tc(dis)||'Black',fx:look.fx,c:dis?look.c:['#111111'],clear:look.clear,l:'#e9e9e9',w:(r.media||[]).length>1?r.media.length+'LP':'LP',ed:dis?'Listed on MusicBrainz':'Standard pressing'}};
+      cp:{v:tc(dis)||'Black',fx:look.fx,c:dis?look.c:['#111111'],clear:look.clear,l:'#e9e9e9',w:(r.media||[]).length>1?r.media.length+'LP':'LP',ed:''}};
     if(!hits.some(o=>o.t.toLowerCase()===h.t.toLowerCase()&&(o.cat||'').toLowerCase()===(h.cat||'').toLowerCase()))hits.push(h)}
   bcHits=hits.slice(0,8);
   // Official cover first; MusicBrainz's Cover Art Archive or the Discogs image only if Apple Music has none.
@@ -1069,7 +1080,7 @@ $('panel').addEventListener('click',async e=>{
   const t=e.target.closest('[data-try]');if(t){$('scanIn').value=t.dataset.try;lookup(t.dataset.try);return}
   const bh=e.target.closest('[data-bc]');if(bh){const h=bcHits[+bh.dataset.bc];if(!h)return;const id='u-bc'+Date.now().toString(36);
     recs.push({id,t:h.t,a:h.a,y:+h.y||'',lab:h.lab||'Not set',cat:h.cat||'Not set',img:h.img,cv:['#1a1a1a','#888888','#ffffff'],tr:[['A1','Side A',1200],['B1','Side B',1200]],cp:[h.cp]});
-    const i=Date.now();col.push({r:id,c:0,i,sc:1});if(h.cp.fx==='picture')autoPic(R(id),0);save();renderCol();fillRec();renderShop();renderFriends();bh.outerHTML=`<button data-open="${i}">Added. Open it</button>`;return}
+    const i=Date.now();col.push({r:id,c:0,i,sc:1});if(h.cp.fx==='picture')autoPic(R(id),0);fillEdition(R(id).cp[0]);save();renderCol();fillRec();renderShop();renderFriends();bh.outerHTML=`<button data-open="${i}">Added. Open it</button>`;return}
   const a=e.target.closest('[data-add]');if(a){const [r,c]=a.dataset.add.split(':');const i=Date.now();col.push({r,c:+c,i,sc:1});save();renderCol();fillRec();renderShop();renderFriends();a.outerHTML=`<button data-open="${i}">Added. Open it</button>`;return}
   const o=e.target.closest('[data-open]');if(o){stopCam();showRec(+o.dataset.open);return}
   if(e.target.closest('#toHand')){stopCam();shut();$('addBtn').click();return}
@@ -1215,7 +1226,7 @@ window.addEventListener('online',()=>{if(AUTH&&store('dirty-'+AUTH.user.id))push
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&syncT){clearTimeout(syncT);syncT=null;pushNow()}});
 function renderAcct(){$('acct').textContent=AUTH?((myName&&myName!=='you'?myName:AUTH.user.name||AUTH.user.email||'?')[0]||'?').toUpperCase():'?'}
 // Records added earlier with a Discogs photo get the official cover instead.
-function fixDgArt(){recs.forEach(r=>(r.cp||[]).forEach((c,k)=>{if(c.fx==='picture'&&!c.picMan&&!c.picTried)autoPic(r,k)}));recs.filter(r=>r.img&&/discogs\.com/.test(r.img)&&!r._art).forEach(async r=>{r._art=1;const u=await officialArt(r.a,r.t);if(u){r.img=u;save();renderCol()}})}
+function fixDgArt(){recs.forEach(r=>(r.cp||[]).forEach(c=>{if(r.id[0]==='u'&&ED_OLD.test(c.ed||'')){c.ed='';if(c.dg)fillEdition(c)}}));recs.forEach(r=>(r.cp||[]).forEach((c,k)=>{if(c.fx==='picture'&&!c.picMan&&!c.picTried)autoPic(r,k)}));recs.filter(r=>r.img&&/discogs\.com/.test(r.img)&&!r._art).forEach(async r=>{r._art=1;const u=await officialArt(r.a,r.t);if(u){r.img=u;save();renderCol()}})}
 function renderAll(){fixDgArt();renderAcct();route();renderNP();renderCol();renderFeed();fillRec();renderShop();renderFriends();renderBell();renderSetup()}
 async function startSession(u,isNew){if(fbUser&&fbUser.uid===u.uid)return;fbUser=u;newAcct=false;
   const nm=u.displayName||($('gName').value.trim())||(u.email||'').split('@')[0]||'you';
