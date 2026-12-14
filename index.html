@@ -384,6 +384,10 @@ let uid=0;
 /* vinyl renderer: draws a variant from its stored description */
 function mix(a,b,t){const p=h=>{h=String(h||'#111').replace('#','');if(h.length===3)h=h.split('').map(x=>x+x).join('');return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16)||0)};const x=p(a),y=p(b);return '#'+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,'0')).join('')}
 function rgbN(h){h=String(h||'#111').replace('#','');return [0,2,4].map(i=>((parseInt(h.slice(i,i+2),16)||0)/255).toFixed(3))}
+// Light on vinyl: two soft, opposite wedges centred on the spindle that stay still while the record turns.
+function glare(u){const wedge=(mid,half)=>{const p=a=>[(100+Math.cos(a*Math.PI/180)*99).toFixed(1),(100+Math.sin(a*Math.PI/180)*99).toFixed(1)];const [x0,y0]=p(mid-half),[x1,y1]=p(mid+half);return `M100 100 L${x0} ${y0} A99 99 0 0 1 ${x1} ${y1}Z`};
+  return `<defs><radialGradient id="${u}gw" cx="100" cy="100" r="99" gradientUnits="userSpaceOnUse"><stop offset=".36" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".16"/><stop offset=".8" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity=".03"/></radialGradient><filter id="${u}gb" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.2"/></filter></defs>
+  <g clip-path="url(#${u})" filter="url(#${u}gb)" fill="url(#${u}gw)"><path d="${wedge(-125,11)}"/><path d="${wedge(55,11)}"/><path d="${wedge(-125,4)}" opacity=".9"/><path d="${wedge(55,4)}" opacity=".7"/></g>`}
 function disc(cp,spin){
   const u='d'+(++uid),seed=hash(cp.v+cp.fx+(cp.c||[]).join('')),r=rng(seed),c=(cp.c&&cp.c.length?cp.c:['#111111']).slice(),base=c[0],fx=cp.fx||'solid';
   const C=i=>c[i%c.length]||base,eff=i=>c.length>1?c[1+((i-1)%(c.length-1))]:mix(base,'#ffffff',.5);
@@ -436,7 +440,7 @@ function disc(cp,spin){
   <rect x="78" y="80" width="44" height="3" rx="1.5" fill="rgba(0,0,0,.35)"/><rect x="84" y="116" width="32" height="2.5" rx="1.2" fill="rgba(0,0,0,.25)"/>`}
   <circle cx="100" cy="100" r="3.2" fill="#0c0a09"/></g>
   <circle cx="100" cy="100" r="98" fill="url(#${u}sh)"/>
-  <path d="M100 100 L30 20 A98 98 0 0 1 75 5Z" fill="#fff" fill-opacity=".08"/><path d="M100 100 L170 180 A98 98 0 0 1 125 195Z" fill="#fff" fill-opacity=".06"/>
+  ${glare(u)}
   <circle cx="100" cy="100" r="97.5" fill="none" stroke="${dark(base)&&!clear?'rgba(255,255,255,.6)':'rgba(0,0,0,.45)'}" stroke-width="1"/></svg>`;
 }
 /* album art, generated */
