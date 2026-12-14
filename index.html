@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NEHub prototype</title>
-<meta name="claude:search" content="A clickable prototype of a vinyl record collecting app. It has a now-playing screen with a spinning turntable that idles on a default record (picked from your shelf or found by album search) until a song is detected, that draws the exact colour variant of the record, a collection shelf, friends with taste matching, barcode lookup to add records, crates, badges, notifications, a setup helper, a feed of listener thoughts, a shop of trusted sellers with a wantlist, listening history, and a beginner guide to finishes, care and record grading. Dark record-shop look with colourful discs, similar in purpose to Discogs or a music recognition app.">
+<meta name="claude:search" content="A clickable prototype of a vinyl record collecting app. It has a now-playing screen with a spinning turntable that idles on a default record (picked from your collection or found by album search) until a song is detected, that draws the exact colour variant of the record, a collection shelf, friends with taste matching, barcode lookup to add records, crates, badges, notifications, a setup helper, a feed of listener thoughts, a shop of trusted sellers with a wantlist, listening history, and a beginner guide to finishes, care and record grading. Dark record-shop look with colourful discs, similar in purpose to Discogs or a music recognition app.">
 <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -270,7 +270,7 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
       </div>
     </div>
     <div class="why">
-      <div><h3>The record, not just the song</h3><p class="mut sm">Recognition finds the album. NEHub then matches it to the copy on your shelf, so the platter shows your exact pressing.</p></div>
+      <div><h3>The record, not just the song</h3><p class="mut sm">Recognition finds the album. NEHub then matches it to the copy in your collection, so the platter shows your exact pressing.</p></div>
       <div><h3>Drawn from pressing data</h3><p class="mut sm">Each variant is stored as base colour, finish and effect (translucent, splatter, marble, swirl, split), then drawn live.</p></div>
       <div><h3>Own two copies?</h3><p class="mut sm">NEHub asks once which one is spinning and remembers it next time.</p></div>
     </div>
@@ -523,13 +523,13 @@ function renderDet(){
     e.innerHTML=`<div><b>Heard "${esc(rec.tr[det.t][1])}" from ${esc(rec.t)}.</b><p class="mut sm">You own ${col.filter(x=>x.r===det.r).length} copies. Which one is on the platter?</p></div><div class="copies">${col.filter(x=>x.r===det.r).map(x=>`<button data-c="${x.c}">${disc(rec.cp[x.c])}<span>${esc(rec.cp[x.c].v)}</span></button>`).join('')}</div>`;}
   else if(det.s==='nomatch')e.innerHTML=`<div class="listen"><div class="pulse"></div><div style="flex:1"><b>Couldn’t catch that one.</b><p class="mut sm">Turn it up a little, hold your phone closer to the speakers, and try again.</p></div><button class="pri" id="lsn">Listen</button></div>`;
   else if(det.s==='err')e.innerHTML=`<div class="listen"><div class="pulse"></div><div style="flex:1"><b>Listening didn’t work.</b><p class="mut sm">${esc(det.msg)}. If NEHub can’t use the microphone, allow it in Settings › NEHub.</p></div><button class="pri" id="lsn">Listen</button></div>`;
-  else if(det.s==='heard'){const r=det.res,a=det.alb;e.innerHTML=`<div class="listen"><div class="pulse" style="background:var(--ac)"></div><div style="flex:1"><b>Heard “${esc(r.title)}” by ${esc(r.artist)}</b><p class="mut sm">${a?`From ${esc(a.t)}. It isn’t on your shelf yet.`:'Looking up the album…'}</p></div></div><div class="row">${a?'<button class="pri" id="find">Find my pressing</button>':''}<button id="lsn">Listen again</button></div>`}
+  else if(det.s==='heard'){const r=det.res,a=det.alb;e.innerHTML=`<div class="listen"><div class="pulse" style="background:var(--ac)"></div><div style="flex:1"><b>Heard “${esc(r.title)}” by ${esc(r.artist)}</b><p class="mut sm">${a?`From ${esc(a.t)}. It isn’t in your collection yet.`:'Looking up the album…'}</p></div></div><div class="row">${a?'<button class="pri" id="find">Find my pressing</button>':''}<button id="lsn">Listen again</button></div>`}
   else if(det.s==='flip')e.innerHTML=`<div class="listen"><div class="pulse" style="background:var(--ac)"></div><div style="flex:1"><b>Side ${det.a} is done.</b><p class="mut sm">Flip the record to side ${det.b}, then drop the needle.</p></div><button class="pri" id="flip">Flipped it</button></div>`;
   else if(det.s==='done')e.innerHTML=`<div class="listen"><div class="pulse" style="background:var(--ac)"></div><div style="flex:1"><b>That's the whole record.</b><p class="mut sm">Added to your listening history.</p></div></div><div class="row"><button class="pri" id="lsn">Listen</button></div>`;
   else if(np.idle)e.innerHTML=`<div class="listen"><div class="pulse"></div><div style="flex:1"><b>Waiting for music</b><p class="mut sm">${canHear()?'Tap Listen when a record is playing. Until then, your':'Your'} default record spins here.</p></div><button class="pri" id="lsn">Listen</button></div>
     <div class="row" style="justify-content:space-between"><span class="sm mut">Default record: <b style="color:var(--ink)">${esc(R(np.r).t)}</b></span><button id="pickRec">Change record</button></div>
     ${canHear()?'<p class="note">Listen uses Shazam to recognise the song and how far in it is.</p>':'<p class="note">Listen is turned off on the website for now. In the NEHub iPhone app, it uses Shazam to recognise the song.</p>'}`;
-  else e.innerHTML=`<div class="listen"><div class="pulse"></div><div style="flex:1"><b>${det.s==='matched'?'Matched to your copy':'Detected from your speakers'}</b><p class="mut sm">Showing ${esc(R(np.r).cp[np.c].v)} from your shelf.</p></div><button class="pri" id="lsn">Listen</button></div>${canHear()?'<p class="note">Listen uses Shazam to recognise the song and how far in it is.</p>':'<p class="note">Listen is turned off on the website for now. In the NEHub iPhone app, it uses Shazam to recognise the song.</p>'}`;
+  else e.innerHTML=`<div class="listen"><div class="pulse"></div><div style="flex:1"><b>${det.s==='matched'?'Matched to your copy':'Detected from your speakers'}</b><p class="mut sm">Showing ${esc(R(np.r).cp[np.c].v)} from your collection.</p></div><button class="pri" id="lsn">Listen</button></div>${canHear()?'<p class="note">Listen uses Shazam to recognise the song and how far in it is.</p>':'<p class="note">Listen is turned off on the website for now. In the NEHub iPhone app, it uses Shazam to recognise the song.</p>'}`;
   // Changing the record always works, whatever Listen is doing.
   if(!e.querySelector('#pickRec'))e.insertAdjacentHTML('beforeend',`<div class="row" style="justify-content:space-between;margin-top:10px"><span class="sm mut">On the turntable: <b style="color:var(--ink)">${esc((R(np.r)||{}).t||'')}</b></span><button id="pickRec">Change record</button></div>`);
 }
@@ -549,7 +549,7 @@ function listenReal(){det={s:'listening',real:true};renderDet();
     const pos=Math.max(0,Math.round(res.predictedOffset||res.matchOffset||0)),T=normT(res.title);
     // 1) a song on a record you own
     for(const x of col){const rec=R(x.r);if(!rec||!sameArtist(rec.a,res.artist))continue;const t=rec.tr.findIndex(y=>normT(y[1])===T);if(t>=0){playHit(rec.id,t,pos);return}}
-    // 2) otherwise find its album, then look for that album on your shelf or as your chosen record
+    // 2) otherwise find its album, then look for that album in your collection or as your chosen record
     det={s:'heard',res};renderDet();
     if(res.appleMusicID)itLookup(res.appleMusicID,alb=>{if(det.res!==res)return;
       if(alb){const rec=recs.find(r=>sameArtist(r.a,alb.a)&&normT(r.t)===normT(alb.t)&&(col.some(x=>x.r===r.id)||(defRec&&defRec[0]===r.id)));
@@ -560,7 +560,7 @@ function pkRow(r,c,note){const rec=R(r),cp=rec.cp[c];return `<button data-pk="${
 let itRes=[];
 function renderPick(){const q=($('rq')?.value||'').toLowerCase().trim(),m=r=>(r.t+' '+r.a).toLowerCase().includes(q);
   const mine=col.filter(x=>m(R(x.r))&&R(x.r).id.slice(0,4)!=='u-it'),others=recs.filter(r=>!col.some(x=>x.r===r.id)&&m(r));
-  $('rr').innerHTML=(mine.length?'<h3>Your collection</h3>'+mine.map(x=>pkRow(x.r,x.c)).join(''):'')+(others.length?'<h3 style="margin-top:8px">More records</h3>'+others.map(r=>pkRow(r.id,0,r.id.slice(0,4)==='u-it'?'from search':'not on your shelf')).join(''):'')||'<p class="mut">No match in your records. Search Apple Music below.</p>';
+  $('rr').innerHTML=(mine.length?'<h3>Your collection</h3>'+mine.map(x=>pkRow(x.r,x.c)).join(''):'')+(others.length?'<h3 style="margin-top:8px">More records</h3>'+others.map(r=>pkRow(r.id,0,r.id.slice(0,4)==='u-it'?'from search':'not in your collection')).join(''):'')||'<p class="mut">No match in your records. Search Apple Music below.</p>';
   $('rx').innerHTML=itRes.map((a,i)=>`<button data-it="${i}"><span></span><span class="cvw"><img src="${esc(a.img)}" alt="" style="width:48px;display:block"></span><span><b>${esc(a.t)}</b><br><span class="mut sm">${esc(a.a)} · ${a.y||''}</span></span></button>`).join('')}
 function itSearch(q){const cb='nehubPick'+Date.now();const sc=document.createElement('script');
   window[cb]=d=>{itRes=(d.results||[]).filter(r=>r.collectionName&&r.artworkUrl100).slice(0,8).map(r=>({id:r.collectionId,t:r.collectionName,a:r.artistName,y:(r.releaseDate||'').slice(0,4),img:r.artworkUrl100.replace('100x100bb','600x600bb')}));delete window[cb];sc.remove();
@@ -831,7 +831,7 @@ function showRec(i){const x=col.find(y=>y.i===i);if(!x)return;const rec=R(x.r),c
   openP(`<div class="top" style="margin:0"><div><p class="mut sm">${esc(rec.a)}</p><h2>${esc(rec.t)}</h2></div><button data-x>Close</button></div>
   <div class="dgrid"><div${cp.fx==='picture'&&cp.pic?' style="touch-action:none;cursor:grab"':''}>${disc(cp)}</div><div style="display:grid;gap:16px;align-content:start"><div class="cv" style="width:120px;border-radius:6px;overflow:hidden">${cover(rec)}</div>
   <dl><dt>Variant</dt><dd>${esc(cp.v)}</dd><dt>Finish</dt><dd>${fxName[cp.fx]}</dd><dt>Weight</dt><dd>${esc(cp.w)}</dd><dt>Edition</dt><dd>${esc(cp.ed)}</dd><dt>Label</dt><dd>${esc(rec.lab)}</dd><dt>Cat no.</dt><dd>${esc(cp.cat||rec.cat)}</dd><dt>Year</dt><dd>${rec.y}</dd>${code?`<dt>Barcode</dt><dd>${code}</dd>`:''}<dt>Last played</dt><dd>${(()=>{const ps=plays.filter(p=>p.r===x.r&&p.c===x.c);return ps.length?fmtDate(Math.max(...ps.map(p=>p.at)))+' · '+ps.length+' play'+(ps.length===1?'':'s'):'Not played yet'})()}</dd></dl>
-  <div class="row"><button class="pri" data-play="${x.i}">Put it on</button><button data-rm="${x.i}">Remove from shelf</button>${cp.fx==='picture'?`<button data-picp="${x.i}">Choose the disc photo</button>`:''}</div>${cp.fx==='picture'&&!cp.pic?`<p class="mut sm">${cp.picTried?'Placeholder: no photo of this picture disc was found on Discogs. Tap “Choose the disc photo” to pick one.':'Looking for a photo of this picture disc…'}</p>`:''}<div class="row" style="flex-wrap:wrap;gap:8px"><label class="btn" style="cursor:pointer"><input type="file" accept="image/*" data-myphoto="cover" data-pi="${x.i}" hidden>Use my photo for the cover</label>${cp.fx==='picture'?`<label class="btn" style="cursor:pointer"><input type="file" accept="image/*" data-myphoto="disc" data-pi="${x.i}" hidden>Use my photo for the disc</label>`:''}</div><div id="picPick"></div>${cp.fx==='picture'&&cp.pic?picCtl(x.i,cp):''}</div></div>
+  <div class="row"><button class="pri" data-play="${x.i}">Put it on</button><button data-rm="${x.i}">Remove from collection</button>${cp.fx==='picture'?`<button data-picp="${x.i}">Choose the disc photo</button>`:''}</div>${cp.fx==='picture'&&!cp.pic?`<p class="mut sm">${cp.picTried?'Placeholder: no photo of this picture disc was found on Discogs. Tap “Choose the disc photo” to pick one.':'Looking for a photo of this picture disc…'}</p>`:''}<div class="row" style="flex-wrap:wrap;gap:8px"><label class="btn" style="cursor:pointer"><input type="file" accept="image/*" data-myphoto="cover" data-pi="${x.i}" hidden>Use my photo for the cover</label>${cp.fx==='picture'?`<label class="btn" style="cursor:pointer"><input type="file" accept="image/*" data-myphoto="disc" data-pi="${x.i}" hidden>Use my photo for the disc</label>`:''}</div><div id="picPick"></div>${cp.fx==='picture'&&cp.pic?picCtl(x.i,cp):''}</div></div>
   <h3>Your copy</h3><div class="mine">${gsel(x,'gm','Record grade')}${gsel(x,'gs','Sleeve grade')}<label>Paid ($)<input type="number" inputmode="decimal" min="0" step="0.01" data-k="paid" data-i="${x.i}" value="${x.paid||''}"></label><label>Bought from<input data-k="from" data-i="${x.i}" value="${esc(x.from||'')}" placeholder="Shop or friend"></label></div>
   <label>Notes<textarea rows="2" data-k="note" data-i="${x.i}" placeholder="Signed copy, small seam split…">${esc(x.note||'')}</textarea></label>
   <div class="row" style="justify-content:space-between"><span class="mut sm" id="clTxt">Last cleaned: ${x.cl?ago(x.cl):'never'}</span><button data-clean="${x.i}">Cleaned it today</button></div>
@@ -896,14 +896,14 @@ $('panel').addEventListener('pointerdown',e=>{const d=document.querySelector('#p
 $('panel').addEventListener('pointermove',e=>{if(!picDrag)return;const {cp,k}=picDrag,a=-(+cp.pr||0)*Math.PI/180,dx=(e.clientX-picDrag.x)*k,dy=(e.clientY-picDrag.y)*k;
   cp.px=Math.max(-60,Math.min(60,picDrag.px+dx*Math.cos(a)-dy*Math.sin(a)));cp.py=Math.max(-60,Math.min(60,picDrag.py+dx*Math.sin(a)+dy*Math.cos(a)));cp.picMan=1;picRedraw(picDrag.i,cp)});
 const picEnd=()=>{picDrag=null};$('panel').addEventListener('pointerup',picEnd);$('panel').addEventListener('pointercancel',picEnd);
-/* Pick for me: a new album you don't own, by an artist similar to the ones on your shelf (Deezer's related artists) */
+/* Pick for me: a new album you don't own, by an artist similar to the ones in your collection (Deezer's related artists) */
 function dz(path){return new Promise((ok,no)=>{const cb='nehubDz'+Date.now()+Math.floor(Math.random()*1e4),sc=document.createElement('script'),tm=setTimeout(()=>{fin();no(new Error('timeout'))},10000);
   const fin=()=>{clearTimeout(tm);delete window[cb];sc.remove()};window[cb]=d=>{fin();d&&d.error?no(new Error(d.error.message||'error')):ok(d)};
   sc.onerror=()=>{fin();no(new Error('offline'))};sc.src='https://api.deezer.com'+path+(path.includes('?')?'&':'?')+'output=jsonp&callback='+cb;document.head.appendChild(sc)})}
 const nk=s=>normT(s||'').replace(/\b(deluxe|remaster(ed)?|edition|expanded|anniversary|version)\b/g,'').replace(/\s+/g,' ').trim();
 let pickBusy=false,lastPick=null;
 async function pickForMe(){if(pickBusy)return;
-  if(!col.length){openP(`<div class="top" style="margin:0"><h2>Pick for me</h2><button data-x>Close</button></div><p class="mut">Add a few records to your shelf first. Picks come from artists similar to the ones you own and play.</p>`);return}
+  if(!col.length){openP(`<div class="top" style="margin:0"><h2>Pick for me</h2><button data-x>Close</button></div><p class="mut">Add a few records to your collection first. Picks come from artists similar to the ones you own and play.</p>`);return}
   pickBusy=true;openP(`<div class="top" style="margin:0"><h2>Pick for me</h2><button data-x>Close</button></div><p class="mut">Finding something new for you…</p>`);
   try{const ownedA=new Set(col.map(x=>normT(R(x.r).a))),ownedT=new Set(col.map(x=>nk(R(x.r).t))),seenP=new Set((picked||[]).map(nk));
     // seed artists: shelf artists, weighted by how often you play them
@@ -923,7 +923,7 @@ async function pickForMe(){if(pickBusy)return;
 function showPick(){const a=lastPick,w=wantA.some(x=>x.id===a.id),rec={id:a.id,t:a.t,a:a.a,cv:['#2a221c','#ff5a36','#f6eee6'],img:a.img};
   openP(`<div class="top" style="margin:0"><h2>Pick for me</h2><button data-x>Close</button></div>
   <div style="display:grid;gap:14px;justify-items:center;text-align:center"><div style="width:min(240px,70vw)">${cover(rec)}</div>
-  <div><h3>${esc(a.t)}</h3><p class="mut">${esc(a.a)}${a.y?' · '+esc(a.y):''}</p><p class="sm mut">Because you have ${esc(a.because)} on your shelf</p></div>
+  <div><h3>${esc(a.t)}</h3><p class="mut">${esc(a.a)}${a.y?' · '+esc(a.y):''}</p><p class="sm mut">Because you have ${esc(a.because)} in your collection</p></div>
   <div class="row" style="justify-content:center"><button class="want" id="pkWant" aria-pressed="${w}">${w?'♥ Wanted':'♡ Want'}</button><button class="pri" id="pkBuy">Where to buy</button><button id="pkNext">Another pick</button></div></div>`)}
 $('panel').addEventListener('click',e=>{if(!lastPick)return;const id=e.target.id;
   if(id==='pkBuy')openBuy(lastPick);else if(id==='pkNext')pickForMe();
@@ -944,7 +944,7 @@ $('addBtn').onclick=()=>{
   <label>Finish<select id="bFx">${Object.entries(fxName).map(([k,v])=>`<option value="${k}" ${k===draft.fx?'selected':''}>${v}</option>`).join('')}</select></label>
   <div class="cols"><label>Base colour<input type="color" id="bC0" value="${draft.c[0]}"></label><label>Effect colour<input type="color" id="bC1" value="${draft.c[1]}"></label><label>Second effect<input type="color" id="bC2" value="${draft.c[2]}"></label><label>Centre label<input type="color" id="bL" value="${draft.l}"></label></div>
   <p class="note">The app would pull this from Discogs by barcode or catalog number, then let you correct the look.</p>
-  <button class="pri" type="submit">Add to shelf</button></div></form>`);prev()};
+  <button class="pri" type="submit">Add to collection</button></div></form>`);prev()};
 $('panel').addEventListener('input',e=>{if(!$('bFx'))return;draft={t:$('bT').value,a:$('bA').value,v:$('bV').value||'My variant',fx:$('bFx').value,c:[$('bC0').value,$('bC1').value,$('bC2').value],l:$('bL').value};prev()});
 $('panel').addEventListener('submit',e=>{e.preventDefault();if(e.target.id!=='addF')return;
   const id='u'+Date.now(),pal=[draft.c[0],draft.l,draft.c[1]];
@@ -987,7 +987,7 @@ function openBuy(a){openP(`<div class="top" style="margin:0"><div><h2>Where to b
   <p class="note">Each link opens that shop's search for this record. Check the listing says vinyl and the colour you want before you buy.</p>`)}
 function buyBtn(a){buyMap.push(a);return `<button class="pri" data-buy="${buyMap.length-1}">Where to buy</button>`}
 function recCard(r,c){const rec=R(r),cp=rec.cp[c],k=r+':'+c,own=col.some(y=>y.r===r&&y.c===c),w=want.includes(k);
-  return `<div class="item"><div class="sleeve"><div class="dk">${disc(cp)}</div><div class="cv">${cover(rec)}</div></div><div><h3>${esc(rec.t)}</h3><p class="mut sm">${esc(rec.a)}${rec.y?' · '+rec.y:''}</p></div><span class="pill"><i style="background:${cp.c[0]}"></i>${esc(cp.v)}</span>${rec.cat?`<p class="sm mut">Catalog ${esc(rec.cat)}</p>`:''}<div class="row" style="justify-content:flex-end">${own?'<span class="sm mut">On your shelf</span>':`<button class="want" data-w="${k}" aria-pressed="${w}">${w?'♥ Wanted':'♡ Want'}</button>`}${buyBtn({t:rec.t,a:rec.a,cat:rec.cat,v:cp.v})}</div></div>`}
+  return `<div class="item"><div class="sleeve"><div class="dk">${disc(cp)}</div><div class="cv">${cover(rec)}</div></div><div><h3>${esc(rec.t)}</h3><p class="mut sm">${esc(rec.a)}${rec.y?' · '+rec.y:''}</p></div><span class="pill"><i style="background:${cp.c[0]}"></i>${esc(cp.v)}</span>${rec.cat?`<p class="sm mut">Catalog ${esc(rec.cat)}</p>`:''}<div class="row" style="justify-content:flex-end">${own?'<span class="sm mut">In your collection</span>':`<button class="want" data-w="${k}" aria-pressed="${w}">${w?'♥ Wanted':'♡ Want'}</button>`}${buyBtn({t:rec.t,a:rec.a,cat:rec.cat,v:cp.v})}</div></div>`}
 function albCard(a){const w=wantA.some(x=>x.id===a.id),rec={id:'s'+a.id,t:a.t,a:a.a,cv:['#2a221c','#ff5a36','#f6eee6'],img:a.img};
   return `<div class="item"><div class="sleeve"><div class="dk">${disc({v:'',fx:'solid',c:['#141414'],l:'#f6eee6'})}</div><div class="cv">${cover(rec)}</div></div><div><h3>${esc(a.t)}</h3><p class="mut sm">${esc(a.a)}${a.y?' · '+esc(a.y):''}</p></div><div class="row" style="justify-content:flex-end"><button class="want" data-wa="${esc(a.id)}" aria-pressed="${w}">${w?'♥ Wanted':'♡ Want'}</button>${buyBtn(a)}</div></div>`}
 function renderShop(){buyMap=[];
@@ -1019,7 +1019,7 @@ function fcard(f){const t=taste(f),on=fol.includes(f.h),nw=f.now&&R(f.now[0]);
   return `<div class="fr"><div class="row"><div class="av" style="background:${avc(f.h)}">${esc(f.n[0])}</div><div style="flex:1"><b>${esc(f.n)}</b><p class="mut sm">@${esc(f.h)} · ${f.sh.length} records</p></div></div>
   ${nw?`<div class="spinrow">${disc(nw.cp[f.now[1]],true)}<div><p class="sm mut">Spinning now</p><b>${esc(nw.t)}</b><p class="sm mut">${esc(nw.cp[f.now[1]].v)}</p></div></div>`:'<p class="mut sm">Not spinning anything right now.</p>'}
   <div><div class="row" style="justify-content:space-between"><span class="sm">Taste match</span><b>${t.pct}%</b></div><div class="match"><i style="width:${t.pct}%"></i></div><p class="mut sm" style="margin-top:4px">${t.both} album${t.both===1?'':'s'} in common</p></div>
-  <div class="row"><button data-shelf="${esc(f.h)}">View shelf</button><button ${on?'':'class="pri"'} data-fol="${esc(f.h)}">${on?'Following':'Follow'}</button></div></div>`}
+  <div class="row"><button data-shelf="${esc(f.h)}">View collection</button><button ${on?'':'class="pri"'} data-fol="${esc(f.h)}">${on?'Following':'Follow'}</button></div></div>`}
 function renderFriends(){
   $('me').innerHTML=`<div class="av" style="background:${avc(myName)}">${esc((myName[0]||'?').toUpperCase())}</div><label style="flex-direction:row">Your handle<input id="myName" value="${esc(myName)}" maxlength="24"></label><span class="mut sm">${fol.length} following</span>`;
   const f=people.filter(p=>fol.includes(p.h));
@@ -1030,7 +1030,7 @@ $('fq').oninput=renderFriends;
 $('me').addEventListener('change',e=>{if(e.target.id==='myName'){myName=e.target.value.trim()||'you';save();renderFriends()}});
 function friendsClick(e){const fb=e.target.closest('[data-fol]');if(fb){const h=fb.dataset.fol;fol=fol.includes(h)?fol.filter(x=>x!==h):fol.concat(h);save();renderFriends();renderFeed();return}
   const sb=e.target.closest('[data-shelf]');if(sb){const f=people.find(p=>p.h===sb.dataset.shelf);
-    openP(`<div class="top" style="margin:0"><div><p class="mut sm">@${esc(f.h)}</p><h2>${esc(f.n)}'s shelf</h2></div><button data-x>Close</button></div><div class="mini">${f.sh.map(([r,c])=>{const rec=R(r),cp=rec.cp[c],own=col.some(y=>y.r===r&&y.c===c),k=r+':'+c;return `<div>${disc(cp)}<b>${esc(rec.t)}</b><span class="mut">${esc(rec.a)} · ${esc(cp.v)}</span>${own?'<span class="pill">You own this</span>':`<button data-w2="${k}" style="min-height:36px;font-size:14px">${want.includes(k)?'♥ Wanted':'♡ Want'}</button>`}</div>`}).join('')}</div>`)}}
+    openP(`<div class="top" style="margin:0"><div><p class="mut sm">@${esc(f.h)}</p><h2>${esc(f.n)}'s collection</h2></div><button data-x>Close</button></div><div class="mini">${f.sh.map(([r,c])=>{const rec=R(r),cp=rec.cp[c],own=col.some(y=>y.r===r&&y.c===c),k=r+':'+c;return `<div>${disc(cp)}<b>${esc(rec.t)}</b><span class="mut">${esc(rec.a)} · ${esc(cp.v)}</span>${own?'<span class="pill">You own this</span>':`<button data-w2="${k}" style="min-height:36px;font-size:14px">${want.includes(k)?'♥ Wanted':'♡ Want'}</button>`}</div>`}).join('')}</div>`)}}
 $('fgrid').onclick=friendsClick;$('sugg').onclick=friendsClick;
 $('panel').addEventListener('click',e=>{const w=e.target.closest('[data-w2]');if(w){const k=w.dataset.w2;want=want.includes(k)?want.filter(x=>x!==k):want.concat(k);w.textContent=want.includes(k)?'♥ Wanted':'♡ Want';save();renderCol();renderShop()}});
 
@@ -1043,7 +1043,7 @@ function lookup(raw){const q=String(raw).trim(),d=q.replace(/\D/g,'');
   const out=$('scanOut');if(!out)return;
   if(!hit){bcSearch(q,d);return}
   const [r,c]=hit,rec=R(r),cp=rec.cp[c],own=col.find(y=>y.r===r&&y.c===c);
-  out.innerHTML=`<div class="hit">${disc(cp)}<div><p class="mut sm">Found it</p><h3>${esc(rec.t)}</h3><p class="mut sm">${esc(rec.a)} · ${rec.y} · ${esc(rec.cat)}</p><span class="pill" style="margin:6px 0"><i style="background:${cp.c[0]}"></i>${esc(cp.v)}</span><div class="row" style="margin-top:6px">${own?`<button data-open="${own.i}">Already on your shelf</button>`:`<button class="pri" data-add="${r}:${c}">Add to shelf</button>`}</div></div></div>`}
+  out.innerHTML=`<div class="hit">${disc(cp)}<div><p class="mut sm">Found it</p><h3>${esc(rec.t)}</h3><p class="mut sm">${esc(rec.a)} · ${rec.y} · ${esc(rec.cat)}</p><span class="pill" style="margin:6px 0"><i style="background:${cp.c[0]}"></i>${esc(cp.v)}</span><div class="row" style="margin-top:6px">${own?`<button data-open="${own.i}">Already in your collection</button>`:`<button class="pri" data-add="${r}:${c}">Add to collection</button>`}</div></div></div>`}
 // Any record: search Discogs (from this phone, NEHub app keys) and MusicBrainz by barcode or catalog number.
 async function dgApi(path,ms=10000){const get=u=>{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);
     return fetch(u,{signal:ac.signal}).then(r=>{clearTimeout(tm);if(!r.ok)throw new Error(r.status);return r.json()},e=>{clearTimeout(tm);throw new Error(e&&e.name==='AbortError'?'timed out':'network')})};
@@ -1084,7 +1084,7 @@ async function bcSearch(q,d){const out=$('scanOut');if(!out)return;out.innerHTML
   await Promise.all(bcHits.map(async h=>{const u=await officialArt(h.a,h.t);if(u)h.img=u;if(h.dg)h.cp.dg=h.dg;}));
   if(!$('scanOut'))return;
   if(!bcHits.length){out.innerHTML=`<div class="hit" style="grid-template-columns:1fr"><div><b>No match for "${esc(q)}".</b><p class="mut sm">Neither Discogs nor MusicBrainz lists a vinyl record with that ${isCode?'barcode':'catalog number'}. Check the digits, try the catalog number on the spine, or add it by hand.${notes.length?' ('+esc(notes.join('; '))+')':''}</p><button style="margin-top:10px" id="toHand">Add by hand</button></div></div>`;return}
-  out.innerHTML=`<p class="mut sm">${bcHits.length>1?'Pick your pressing':'Found it'}</p>`+bcHits.map((h,i)=>`<div class="hit">${disc(h.cp)}<div>${h.img?`<img src="${esc(h.img)}" alt="" style="width:56px;height:56px;border-radius:6px;object-fit:cover;float:right;margin-left:8px" onerror="this.remove()">`:''}<h3>${esc(h.t)}</h3><p class="mut sm">${[h.a,h.y,h.country,h.lab,h.cat].filter(Boolean).map(esc).join(' · ')}</p><span class="pill" style="margin:6px 0"><i style="background:${h.cp.c[0]}"></i>${esc(h.cp.v)}</span><p class="mut sm">From ${h.src}</p><div class="row" style="margin-top:6px"><button class="pri" data-bc="${i}">Add to shelf</button></div></div></div>`).join('')+(notes.length?`<p class="mut sm">${esc(notes.join('; '))}</p>`:'')}
+  out.innerHTML=`<p class="mut sm">${bcHits.length>1?'Pick your pressing':'Found it'}</p>`+bcHits.map((h,i)=>`<div class="hit">${disc(h.cp)}<div>${h.img?`<img src="${esc(h.img)}" alt="" style="width:56px;height:56px;border-radius:6px;object-fit:cover;float:right;margin-left:8px" onerror="this.remove()">`:''}<h3>${esc(h.t)}</h3><p class="mut sm">${[h.a,h.y,h.country,h.lab,h.cat].filter(Boolean).map(esc).join(' · ')}</p><span class="pill" style="margin:6px 0"><i style="background:${h.cp.c[0]}"></i>${esc(h.cp.v)}</span><p class="mut sm">From ${h.src}</p><div class="row" style="margin-top:6px"><button class="pri" data-bc="${i}">Add to collection</button></div></div></div>`).join('')+(notes.length?`<p class="mut sm">${esc(notes.join('; '))}</p>`:'')}
 $('scanBtn').onclick=()=>{
   const can=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.BarcodeDetector);
   openP(`<div class="top" style="margin:0"><h2>Scan a barcode</h2><button data-x>Close</button></div>
