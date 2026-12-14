@@ -199,6 +199,10 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
 #v-collection .hist svg{margin:0 auto 6px}
 #v-collection .bars{width:min(420px,100%);margin-left:auto;margin-right:auto;text-align:left}
 #v-collection .bdg{margin:36px 0 8px}
+.logTop{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.logTop h3{margin:0}
+.plog{list-style:none;margin:0 auto 28px;padding:0 4px 0 0;max-height:320px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;width:min(460px,100%);display:grid;gap:6px;text-align:left}
+.plog li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--s1);border:1px solid var(--ln);border-radius:12px;padding:8px 10px;font-size:14px}
+.plog li svg{width:40px;display:block}.plog li button{width:36px;min-height:36px;padding:0}
 .bdgTop{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:12px}.bdgTop h3{margin:0}
 .bdgNav{width:40px;min-height:40px;padding:0;font-size:22px;line-height:1}
 #v-collection .badges{display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:calc((100% - 3*10px)/4);gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0;padding-bottom:4px}
@@ -274,7 +278,7 @@ ol.crit{margin:0;padding-left:20px;display:grid;gap:8px}
   <section class="view" id="v-collection">
     <div class="top"><div><h2>Your Collection</h2></div><div class="row"><button id="pickBtn">Pick for me</button><button id="scanBtn">Scan a barcode</button><button class="pri" id="addBtn">Add by hand</button></div></div>
     <div class="stats" id="stats"></div>
-    <div class="two"><div><h3>Recently spun</h3><ul class="hist" id="hist"></ul></div><div><h3>Most played</h3><div class="bars" id="most"></div></div></div>
+    <div class="two"><div><div class="logTop"><h3>Play log <span class="mut sm" id="logN"></span></h3><span class="row" id="logBtns"></span></div><ul class="plog" id="hist"></ul></div><div><h3>Most played</h3><div class="bars" id="most"></div></div></div>
     <div class="tools">
       <input id="q" type="search" placeholder="Search title, artist or variant" aria-label="Search collection">
       <button id="filtBtn">Filters</button><select id="sort" aria-label="Sort"><option value="add">Recently added</option><option value="old">Oldest added</option><option value="a">Artist A–Z</option><option value="t">Title A–Z</option><option value="y">Year, oldest first</option><option value="yn">Year, newest first</option><option value="pm">Most played</option><option value="pl">Least played</option><option value="g">Best grade first</option></select><button id="expBtn">Copy as list</button>
@@ -506,7 +510,7 @@ function renderNP(){
 }
 function tick(d){if(np.idle)return;const rec=R(np.r),tr=rec.tr[np.t];np.pos+=d;
   if(np.pos>=tr[2]){const nx=rec.tr[np.t+1];
-    if(!nx){logPlay();np={idle:true,r:np.r,c:np.c,t:0,pos:0,play:true};det={s:'done'};renderNP();return}
+    if(!nx){autoLog(np.r,np.c);np={idle:true,r:np.r,c:np.c,t:0,pos:0,play:true};det={s:'done'};renderNP();return}
     np.t++;np.pos=0;if(nx[0][0]!==tr[0][0]){np.play=false;det={s:'flip',a:tr[0][0],b:nx[0][0]}}renderNP();return}
   $('npBar').style.width=(np.pos/tr[2]*100)+'%';$('npPos').textContent=fmt(np.pos)}
 setInterval(()=>{if(np.play)tick(1)},1000);
@@ -536,7 +540,7 @@ function itLookup(id,cb){const k='nehubLk'+Date.now(),sc=document.createElement(
   sc.onerror=()=>{sc.remove();cb(null)};sc.src='https://itunes.apple.com/lookup?id='+encodeURIComponent(id)+'&entity=album&callback='+k;document.head.appendChild(sc)}
 function playHit(r,t,pos,song){const owned=col.filter(x=>x.r===r);
   if(owned.length>1&&pick[r]===undefined){det={s:'choose',r,t,pos,song};renderDet();return}
-  np={r,c:owned.length?(pick[r]??owned[0].c):0,t,pos,play:true,song};det={s:'matched'};renderNP()}
+  np={r,c:owned.length?(pick[r]??owned[0].c):0,t,pos,play:true,song};det={s:'matched'};renderNP();autoLog(np.r,np.c)}
 function listenReal(){det={s:'listening',real:true};renderDet();
   window.NEHUB_NATIVE.recognize(15).then(res=>{
     if(!res||!res.matched){det={s:'nomatch'};renderDet();return}
@@ -750,7 +754,12 @@ $('detect').addEventListener('click',ev=>{
   if(b&&det.s==='choose'){const c=+b.dataset.c;pick[det.r]=c;store('pick',pick);np={r:det.r,c,t:det.t,pos:det.pos||0,play:true,song:det.song};det={s:'matched'};renderNP()}
 });
 $('npPause').onclick=()=>{np.play=!np.play;renderNP()};
-function logPlay(){plays.unshift({r:np.r,c:np.c,at:Date.now()});plays=plays.slice(0,50);save();renderCol()}
+function logPlay(r=np.r,c=np.c){plays.unshift({r,c,at:Date.now()});plays=plays.slice(0,1000);save();renderCol()}
+// automatic log: a record played from your collection or found by Listen (the idle default record doesn't count). Skips a repeat of the same record within 2 hours.
+function autoLog(r,c){if(!col.some(x=>x.r===r&&x.c===c))return;const l=plays[0];if(l&&l.r===r&&l.c===c&&Date.now()-l.at<72e5)return;logPlay(r,c)}
+const fmtDate=t=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+const fmtWhen=t=>new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+let logEdit=false;
 $('npLog').onclick=e=>{logPlay();e.target.textContent='Logged ✓'};
 function ago(t){const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'}
 $('npThought').onclick=()=>{$('cRec').value=np.r+':'+np.c;location.hash='feed';$('cTxt').focus()};
@@ -797,7 +806,9 @@ function renderCol(){
   const cnt={};plays.forEach(p=>{if(R(p.r))cnt[p.r]=(cnt[p.r]||0)+1});const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5),mx=top.length?top[0][1]:1;
   $('most').innerHTML=top.length?top.map(([r,n])=>`<div><span>${esc(R(r).t)}</span><i style="width:${n/mx*100}%"></i><b>${n}</b></div>`).join(''):'<p class="mut sm">Plays you log show up here.</p>';
   const ph=plays.filter(p=>R(p.r)&&R(p.r).cp[p.c]).slice(0,8);
-  $('hist').innerHTML=ph.length?ph.map(p=>{const rec=R(p.r);return `<li>${disc(rec.cp[p.c])}<b>${esc(rec.t)}</b><br><span class="mut">${ago(p.at)}</span></li>`}).join(''):'<li class="mut" style="width:auto">Nothing yet. Finish a record or tap Log this play.</li>';
+  const pl=plays.map((p,k)=>[p,k]).filter(([p])=>R(p.r)&&R(p.r).cp[p.c]);$('logN').textContent=pl.length?'· '+pl.length:'';
+  $('logBtns').innerHTML=pl.length?`<button id="logEditB" style="min-height:34px;padding:0 12px">${logEdit?'Done':'Edit'}</button>${logEdit?'<button id="logClear" style="min-height:34px;padding:0 12px">Clear log</button>':''}`:'';
+  $('hist').innerHTML=pl.length?pl.map(([p,k])=>{const rec=R(p.r);return `<li>${disc(rec.cp[p.c])}<span><b>${esc(rec.t)}</b><br><span class="mut sm">${esc(rec.a)} · ${fmtWhen(p.at)}</span></span>${logEdit?`<button data-dlog="${k}" aria-label="Delete this play">✕</button>`:''}</li>`}).join(''):'<li class="mut" style="display:block">Nothing yet. Put a record on from your collection, or use Listen, and it’s logged here.</li>';
   $('crates').innerHTML=`<span class="mut sm">Crates & shelves</span>`+crates.map((c,k)=>`<button aria-pressed="${k===cr}" data-cr="${k}" style="min-height:40px">${placeName(c)} · ${c.ids.filter(i=>col.some(x=>x.i===i)).length}</button>`).join('')+`<form id="crateF" class="row" style="justify-content:center"><select id="crateT" aria-label="Crate or shelf" style="width:auto;min-height:40px"><option value="crate">Crate</option><option value="shelf">Shelf</option></select><input id="crateN" placeholder="Name, e.g. Living room" style="width:190px;min-height:40px" maxlength="30" aria-label="Crate or shelf name"><button style="min-height:40px">Add</button></form>`;renderCrateBar();
   renderBadges();
   $('chips').innerHTML=fxs.map(f=>`<button aria-pressed="${f===filt}" data-f="${f}">${f}</button>`).join('');
@@ -809,11 +820,15 @@ function shut(){stopCam();$('ov').classList.remove('on')}
 $('ov').addEventListener('click',e=>{if(e.target===$('ov')||e.target.closest('[data-x]'))shut()});
 addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
 const grades=['M','NM','VG+','VG','G','P'];
+$('v-collection').addEventListener('click',e=>{const t=e.target;
+  if(t.id==='logEditB'){logEdit=!logEdit;renderCol();return}
+  if(t.id==='logClear'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Tap again to clear';return}plays=[];logEdit=false;save();renderCol();toast('Play log cleared');return}
+  const d=t.closest('[data-dlog]');if(d){plays.splice(+d.dataset.dlog,1);save();renderCol()}});
 const gsel=(x,k,lab)=>`<label>${lab}<select data-k="${k}" data-i="${x.i}"><option value="">Not graded</option>${grades.map(g=>`<option ${x[k]===g?'selected':''}>${g}</option>`).join('')}</select></label>`;
 function showRec(i){const x=col.find(y=>y.i===i);if(!x)return;const rec=R(x.r),cp=rec.cp[x.c],code=bcOf(x.r,x.c);
   openP(`<div class="top" style="margin:0"><div><p class="mut sm">${esc(rec.a)}</p><h2>${esc(rec.t)}</h2></div><button data-x>Close</button></div>
   <div class="dgrid"><div${cp.fx==='picture'&&cp.pic?' style="touch-action:none;cursor:grab"':''}>${disc(cp)}</div><div style="display:grid;gap:16px;align-content:start"><div class="cv" style="width:120px;border-radius:6px;overflow:hidden">${cover(rec)}</div>
-  <dl><dt>Variant</dt><dd>${esc(cp.v)}</dd><dt>Finish</dt><dd>${fxName[cp.fx]}</dd><dt>Weight</dt><dd>${esc(cp.w)}</dd><dt>Edition</dt><dd>${esc(cp.ed)}</dd><dt>Label</dt><dd>${esc(rec.lab)}</dd><dt>Cat no.</dt><dd>${esc(cp.cat||rec.cat)}</dd><dt>Year</dt><dd>${rec.y}</dd>${code?`<dt>Barcode</dt><dd>${code}</dd>`:''}</dl>
+  <dl><dt>Variant</dt><dd>${esc(cp.v)}</dd><dt>Finish</dt><dd>${fxName[cp.fx]}</dd><dt>Weight</dt><dd>${esc(cp.w)}</dd><dt>Edition</dt><dd>${esc(cp.ed)}</dd><dt>Label</dt><dd>${esc(rec.lab)}</dd><dt>Cat no.</dt><dd>${esc(cp.cat||rec.cat)}</dd><dt>Year</dt><dd>${rec.y}</dd>${code?`<dt>Barcode</dt><dd>${code}</dd>`:''}<dt>Last played</dt><dd>${(()=>{const ps=plays.filter(p=>p.r===x.r&&p.c===x.c);return ps.length?fmtDate(Math.max(...ps.map(p=>p.at)))+' · '+ps.length+' play'+(ps.length===1?'':'s'):'Not played yet'})()}</dd></dl>
   <div class="row"><button class="pri" data-play="${x.i}">Put it on</button><button data-rm="${x.i}">Remove from shelf</button>${cp.fx==='picture'?`<button data-picp="${x.i}">Choose the disc photo</button>`:''}</div>${cp.fx==='picture'&&!cp.pic?`<p class="mut sm">${cp.picTried?'Placeholder: no photo of this picture disc was found on Discogs. Tap “Choose the disc photo” to pick one.':'Looking for a photo of this picture disc…'}</p>`:''}<div class="row" style="flex-wrap:wrap;gap:8px"><label class="btn" style="cursor:pointer"><input type="file" accept="image/*" data-myphoto="cover" data-pi="${x.i}" hidden>Use my photo for the cover</label>${cp.fx==='picture'?`<label class="btn" style="cursor:pointer"><input type="file" accept="image/*" data-myphoto="disc" data-pi="${x.i}" hidden>Use my photo for the disc</label>`:''}</div><div id="picPick"></div>${cp.fx==='picture'&&cp.pic?picCtl(x.i,cp):''}</div></div>
   <h3>Your copy</h3><div class="mine">${gsel(x,'gm','Record grade')}${gsel(x,'gs','Sleeve grade')}<label>Paid ($)<input type="number" inputmode="decimal" min="0" step="0.01" data-k="paid" data-i="${x.i}" value="${x.paid||''}"></label><label>Bought from<input data-k="from" data-i="${x.i}" value="${esc(x.from||'')}" placeholder="Shop or friend"></label></div>
   <label>Notes<textarea rows="2" data-k="note" data-i="${x.i}" placeholder="Signed copy, small seam split…">${esc(x.note||'')}</textarea></label>
@@ -914,7 +929,7 @@ $('panel').addEventListener('click',e=>{if(!lastPick)return;const id=e.target.id
 $('pickBtn').onclick=pickForMe;
 $('panel').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const x=col.find(y=>y.i===+e.target.dataset.i);if(!x)return;x[k]=k==='paid'?(parseFloat(e.target.value)||0):e.target.value;save();renderCol()});
 $('panel').addEventListener('click',e=>{const rm=e.target.closest('[data-rm]');if(rm){if(rm.dataset.sure){col=col.filter(y=>y.i!==+rm.dataset.rm);save();renderCol();fillRec();renderShop();shut()}else{rm.dataset.sure=1;rm.textContent='Tap again to remove'}return}
-  const p=e.target.closest('[data-play]');if(p){const x=col.find(y=>y.i===+p.dataset.play);np={idle:true,r:x.r,c:x.c,t:0,pos:0,play:true};det={s:'idle'};renderNP();shut();location.hash='now';toast('On the platter. Tap Listen to detect the song.')}});
+  const p=e.target.closest('[data-play]');if(p){const x=col.find(y=>y.i===+p.dataset.play);np={idle:true,r:x.r,c:x.c,t:0,pos:0,play:true};det={s:'idle'};renderNP();autoLog(x.r,x.c);shut();location.hash='now';toast('On the platter and logged to your plays.')}});
 
 /* add record with variant builder */
 let draft={t:'',a:'',v:'My variant',fx:'splatter',c:['#3a7bd5','#ffffff','#111111'],l:'#ffffff'};
