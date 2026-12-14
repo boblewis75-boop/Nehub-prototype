@@ -1,0 +1,16 @@
+{
+  "name": "NEHub",
+  "short_name": "NEHub",
+  "description": "Catalogue your vinyl, see the exact pressing spinning, and find where to buy any record.",
+  "start_url": "./#now",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14100e",
+  "theme_color": "#14100e",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/logo.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
