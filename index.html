@@ -1293,7 +1293,8 @@ $('acct').onclick=()=>{if(!AUTH){showGate(false);return}
   openP(`<div class="top" style="margin:0"><h2>Your account</h2><button data-x>Close</button></div>
   <p><b>${esc(myName!=='you'?myName:AUTH.user.name)}</b><br><span class="mut">${esc(AUTH.user.email)}</span></p>
   <p class="mut sm">Your collection, crates, wantlist, plays and thoughts save to this account automatically, so they show up on any device you sign in on.</p>
-  <div class="row"><button id="acctSync">Save now</button><button id="acctOut">Sign out</button></div>`)};
+  <div class="row"><button id="acctSync">Save now</button><button id="acctOut">Sign out</button></div>
+  <p class="mut sm">Saving happens automatically every time you make a change. You only need Save now if you want to be sure, for example right after being offline.</p>`)};
 $('panel').addEventListener('click',async e=>{if(e.target.id==='acctSync'){await pushNow();toast(AUTH&&!store('dirty-'+AUTH.user.id)?'Saved to your account':'Couldn’t save yet. It will retry when you’re online.')}
   if(e.target.id==='acctOut'){shut();if(syncT){clearTimeout(syncT);await pushNow()}try{if(fb)await fb.U.signOut(fb.auth)}catch(x){}signedOut('Signed out.')}});
 if(AUTH&&AUTH.user&&fbOn()){SK='state-'+AUTH.user.id;applyState(store(SK),AUTH.user.name)}else{AUTH=null;applyState(null)}
