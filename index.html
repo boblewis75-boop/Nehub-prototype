@@ -20,6 +20,7 @@ a{color:var(--tl)}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;border-radius:999px;border:1px solid var(--ln);background:var(--s2);padding:0 18px;font-weight:600}
 button:hover{border-color:var(--mut)}
+label.btn{display:inline-flex;align-items:center;min-height:44px;border-radius:999px;border:1px solid var(--ln);background:var(--s2);padding:0 18px;font-weight:600}
 button.pri{background:var(--ac);border-color:var(--ac);color:#1a0a05}
 :focus-visible{outline:3px solid var(--tl);outline-offset:2px}
 input,select,textarea{font-size:16px;background:var(--s1);border:1px solid var(--ln);border-radius:12px;padding:10px 12px;min-height:44px;width:100%}
@@ -423,7 +424,7 @@ function disc(cp,spin){
   else if(fx==='stripe'){const n=Math.max(3,c.length);for(let i=0;i<n;i++)body+=`<rect x="0" y="${(i*200/n).toFixed(1)}" width="200" height="${(200/n+1).toFixed(1)}" fill="${C(i%c.length)}"/>`}
   else if(fx==='cic'){const inner=c[1]||mix(base,'#000',.4);body=baseFill(base)+`<g filter="${warp('w',28,'.035')}"><circle cx="100" cy="100" r="${(58+r()*12).toFixed(1)}" fill="${inner}"/></g>`;if(cp.clear)body=`<circle cx="100" cy="100" r="98" fill="#16130f"/><circle cx="100" cy="100" r="98" fill="url(#${u}tg)"/><g filter="url(#${u}w)" opacity=".9"><circle cx="100" cy="100" r="62" fill="${inner}"/></g>`}
   else if(fx==='picture'&&cp.pic){const z=cp.pz||1,w=200*z,o=(200-w)/2;
-    body=`<rect width="200" height="200" fill="#1a1a1a"/><g transform="rotate(${+cp.pr||0} 100 100)"><image href="${esc(cp.pic)}" x="${o+(+cp.px||0)}" y="${o+(+cp.py||0)}" width="${w}" height="${w}" preserveAspectRatio="xMidYMid slice"/></g>`}
+    body=`<rect width="200" height="200" fill="#1a1a1a"/><g transform="rotate(${+cp.pr||0} 100 100)"><image href="${esc(photoSrc(cp.pic))}" x="${o+(+cp.px||0)}" y="${o+(+cp.py||0)}" width="${w}" height="${w}" preserveAspectRatio="xMidYMid slice"/></g>`}
   else if(fx==='picture'){
     defs+=`<pattern id="${u}ph" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="12" fill="#fff" fill-opacity=".08"/></pattern>`;
     body=`<circle cx="100" cy="100" r="98" fill="${c[0]}"/>`;
@@ -446,7 +447,7 @@ function disc(cp,spin){
 /* album art, generated */
 function dark(h){h=String(h||'').replace('#','');if(h.length!==6)return false;const n=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255);return .2126*n[0]+.7152*n[1]+.0722*n[2]<.22}
 function cover(rec){
-  const v=rec.img||art[rec.id],u=v&&(v.startsWith('http')?v:CAA+v+'/front-500');return `<span class="art${dark(rec.cv[0])?' drk':''}" data-art="${esc(rec.id)}">${coverPh(rec)}${u?`<img src="${esc(u)}" alt="" onerror="this.remove()">`:''}</span>`}
+  const v=rec.img||art[rec.id],u=v&&(v.startsWith('nhp:')?photoSrc(v):v.startsWith('http')?v:CAA+v+'/front-500');return `<span class="art${dark(rec.cv[0])?' drk':''}" data-art="${esc(rec.id)}">${coverPh(rec)}${u?`<img src="${esc(u)}" alt="" onerror="this.remove()">`:''}</span>`}
 function coverPh(rec){
   const [a,b,c]=rec.cv,words=rec.t.split(' '),lines=[];let cur='';
   for(const w of words){if((cur+' '+w).trim().length>11&&cur){lines.push(cur);cur=w}else cur=(cur+' '+w).trim()}lines.push(cur);
@@ -758,7 +759,7 @@ function showRec(i){const x=col.find(y=>y.i===i);if(!x)return;const rec=R(x.r),c
   openP(`<div class="top" style="margin:0"><div><p class="mut sm">${esc(rec.a)}</p><h2>${esc(rec.t)}</h2></div><button data-x>Close</button></div>
   <div class="dgrid"><div${cp.fx==='picture'&&cp.pic?' style="touch-action:none;cursor:grab"':''}>${disc(cp)}</div><div style="display:grid;gap:16px;align-content:start"><div class="cv" style="width:120px;border-radius:6px;overflow:hidden">${cover(rec)}</div>
   <dl><dt>Variant</dt><dd>${esc(cp.v)}</dd><dt>Finish</dt><dd>${fxName[cp.fx]}</dd><dt>Weight</dt><dd>${esc(cp.w)}</dd><dt>Edition</dt><dd>${esc(cp.ed)}</dd><dt>Label</dt><dd>${esc(rec.lab)}</dd><dt>Cat no.</dt><dd>${esc(cp.cat||rec.cat)}</dd><dt>Year</dt><dd>${rec.y}</dd>${code?`<dt>Barcode</dt><dd>${code}</dd>`:''}</dl>
-  <div class="row"><button class="pri" data-play="${x.i}">Put it on</button><button data-rm="${x.i}">Remove from shelf</button>${cp.fx==='picture'?`<button data-picp="${x.i}">Choose the disc photo</button>`:''}</div>${cp.fx==='picture'&&!cp.pic?`<p class="mut sm">${cp.picTried?'Placeholder: no photo of this picture disc was found on Discogs. Tap “Choose the disc photo” to pick one.':'Looking for a photo of this picture disc…'}</p>`:''}<div id="picPick"></div>${cp.fx==='picture'&&cp.pic?picCtl(x.i,cp):''}</div></div>
+  <div class="row"><button class="pri" data-play="${x.i}">Put it on</button><button data-rm="${x.i}">Remove from shelf</button>${cp.fx==='picture'?`<button data-picp="${x.i}">Choose the disc photo</button>`:''}</div>${cp.fx==='picture'&&!cp.pic?`<p class="mut sm">${cp.picTried?'Placeholder: no photo of this picture disc was found on Discogs. Tap “Choose the disc photo” to pick one.':'Looking for a photo of this picture disc…'}</p>`:''}<div class="row" style="flex-wrap:wrap;gap:8px"><label class="btn" style="cursor:pointer"><input type="file" accept="image/*" data-myphoto="cover" data-pi="${x.i}" hidden>Use my photo for the cover</label>${cp.fx==='picture'?`<label class="btn" style="cursor:pointer"><input type="file" accept="image/*" data-myphoto="disc" data-pi="${x.i}" hidden>Use my photo for the disc</label>`:''}</div><div id="picPick"></div>${cp.fx==='picture'&&cp.pic?picCtl(x.i,cp):''}</div></div>
   <h3>Your copy</h3><div class="mine">${gsel(x,'gm','Record grade')}${gsel(x,'gs','Sleeve grade')}<label>Paid ($)<input type="number" inputmode="decimal" min="0" step="0.01" data-k="paid" data-i="${x.i}" value="${x.paid||''}"></label><label>Bought from<input data-k="from" data-i="${x.i}" value="${esc(x.from||'')}" placeholder="Shop or friend"></label></div>
   <label>Notes<textarea rows="2" data-k="note" data-i="${x.i}" placeholder="Signed copy, small seam split…">${esc(x.note||'')}</textarea></label>
   <div class="row" style="justify-content:space-between"><span class="mut sm" id="clTxt">Last cleaned: ${x.cl?ago(x.cl):'never'}</span><button data-clean="${x.i}">Cleaned it today</button></div>
@@ -805,6 +806,14 @@ function picRedraw(i,cp){const d=document.querySelector('#panel .dgrid>div');if(
   clearTimeout(window._pzT);window._pzT=setTimeout(()=>{save();renderCol();renderNP()},400)}
 $('panel').addEventListener('click',e=>{const b=e.target.closest('[data-picp]');if(b){pickPicture(+b.dataset.picp);return}
   const m=e.target.closest('[data-picimg]');if(m){const i=+m.dataset.pi,x=col.find(y=>y.i===i);if(!x)return;const cp=R(x.r).cp[x.c],pm=picImgs[+m.dataset.picimg];if(!pm)return;cp.pic=pm.big;cp.pz=pm.cover?1:(pm.z||1.06);cp.px=0;cp.py=0;cp.pr=0;cp.picMan=1;save();renderCol();renderNP();showRec(i);pickPicture(i)}});
+$('panel').addEventListener('change',async e=>{const f=e.target.closest('[data-myphoto]');if(!f||!f.files||!f.files[0])return;const i=+f.dataset.pi,x=col.find(y=>y.i===i);if(!x)return;
+  let data;try{data=await shrinkPhoto(f.files[0])}catch(err){toast(err.message);return}
+  // Sample records aren't saved with your account, so make your own copy of the record first.
+  let rec=R(x.r);if(rec.id[0]!=='u'){const id='u-my'+Date.now().toString(36),old=rec.id;rec=JSON.parse(JSON.stringify(rec));rec.id=id;if(!rec.img&&art[old])rec.img=art[old].startsWith('http')?art[old]:CAA+art[old]+'/front-500';recs.push(rec);
+    col.forEach(y=>{if(y.r===old&&y.i===i)y.r=id});if(defRec&&defRec[0]===old)defRec[0]=id;if(np.r===old)np.r=id}
+  const ref=await savePhoto(data);
+  if(f.dataset.myphoto==='cover')rec.img=ref;else{const cp=rec.cp[x.c];cp.pic=ref;cp.pz=1;cp.px=0;cp.py=0;cp.pr=0;cp.picMan=1}
+  save();renderCol();renderNP();showRec(i)});
 const picCp=i=>{const x=col.find(y=>y.i===i);return x&&R(x.r).cp[x.c]};
 $('panel').addEventListener('input',e=>{const z=e.target.closest('[data-pk]');if(!z)return;const i=+z.dataset.pi,cp=picCp(i);if(!cp)return;cp[z.dataset.pk]=+z.value;cp.picMan=1;picRedraw(i,cp)});
 $('panel').addEventListener('click',e=>{const b=e.target.closest('[data-picreset]');if(!b)return;const i=+b.dataset.picreset,cp=picCp(i);if(!cp)return;cp.px=0;cp.py=0;cp.pr=0;cp.pz=1;picRedraw(i,cp)});
@@ -1092,6 +1101,20 @@ async function fbLoad(){if(fb)return fb;
   const [A,U,F]=await Promise.all(['firebase-app.js','firebase-auth.js','firebase-firestore.js'].map(f=>import(FB_SDK+f)));
   const app=A.initializeApp(FIREBASE);fb={U,F,auth:U.getAuth(app),db:F.getFirestore(app)};return fb}
 const userDoc=uid=>fb.F.doc(fb.db,'users',uid);
+// Your own photos (covers, picture discs): resized on the phone, each saved as its own small document at users/{uid}/photos/{id}
+// (kept out of the main account document), with a copy on this phone. Records refer to them as "nhp:<id>".
+const photoMem={},photoBusy={};
+function photoSrc(ref){if(!ref||!ref.startsWith('nhp:'))return ref||'';const id=ref.slice(4);if(photoMem[id])return photoMem[id];
+  let d=null;try{d=localStorage.getItem('nehub2-photo-'+id)}catch(e){}if(d)return photoMem[id]=d;
+  if(!photoBusy[id]&&AUTH&&fbUser&&fb){photoBusy[id]=1;fb.F.getDoc(fb.F.doc(fb.db,'users',AUTH.user.id,'photos',id)).then(sn=>{const v=sn.exists()&&sn.data().d;if(v){photoMem[id]=v;try{localStorage.setItem('nehub2-photo-'+id,v)}catch(e){}renderCol();renderNP()}}).catch(()=>{})}
+  return 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}
+function shrinkPhoto(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);let max=1000,q=.82,out='';
+    for(let k=0;k<6;k++){const sc=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*sc);c.height=Math.round(im.naturalHeight*sc);
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);if(out.length<600000)break;max*=.8;q-=.06}ok(out)};
+  im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('That file isn’t a photo NEHub can read.'))};im.src=u})}
+async function savePhoto(data){const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);photoMem[id]=data;let local=true;try{localStorage.setItem('nehub2-photo-'+id,data)}catch(e){local=false}
+  let cloud=false;if(AUTH&&fbUser&&fb){try{await fb.F.setDoc(fb.F.doc(fb.db,'users',AUTH.user.id,'photos',id),{d:data,at:Date.now()});cloud=true}catch(e){}}
+  toast(cloud?'Photo saved to your account':AUTH?'Photo saved on this phone only. Your account’s database rules need updating to save photos.':'Photo saved on this phone');return 'nhp:'+id}
 function fbErr(e){const c=(e&&e.code)||'';return ({'auth/invalid-credential':'That email and password don’t match an account.','auth/wrong-password':'That email and password don’t match an account.','auth/user-not-found':'There’s no account with that email. Tap Create an account below.','auth/invalid-email':'Enter a valid email address.','auth/email-already-in-use':'There’s already an account with that email. Sign in instead.','auth/weak-password':'Use a password of at least 6 characters.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'Couldn’t reach the sign-in service. Check your connection.','auth/popup-closed-by-user':'Google sign-in was closed before it finished.','auth/cancelled-popup-request':'','auth/unauthorized-domain':'This site isn’t on the Firebase authorized domains list yet.','auth/operation-not-allowed':'This sign-in method isn’t switched on in Firebase yet.','permission-denied':'The database refused to save. Check the Firestore rules.'})[c]??((e&&e.message)||'Something went wrong. Try again.')}
 function sync(){if(!AUTH||!fbUser)return;clearTimeout(syncT);syncT=setTimeout(pushNow,1200)}
 async function pushNow(){if(!AUTH||!fbUser)return;if(syncing){sync();return}syncing=true;const id=AUTH.user.id;
